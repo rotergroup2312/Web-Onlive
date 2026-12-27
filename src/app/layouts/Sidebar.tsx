@@ -6,8 +6,14 @@ import {
   ChevronLeft,
   ChevronRight,
   Crown,
+  FileClock,
   Infinity as InfinityIcon,
+  KeyRound,
+  Layers,
   Lock,
+  Settings,
+  Shield,
+  Users,
 } from 'lucide-react';
 import { moduleRegistry } from '../../lib/module-registry/registry';
 import {
@@ -35,7 +41,49 @@ export function Sidebar({ collapsed, onToggleCollapse }: SidebarProps) {
   const effectiveSubCategoryId =
     activeWebsite?.subCategoryId || activeOrg.subCategoryId;
 
+  const effectivePermissions = useAuthStore((s) => s.effectivePermissions);
+  const subscription = useAuthStore((s) => s.subscription);
+
   const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
+
+  const saasLinks = useMemo(() => {
+    if (user.role === 'SuperAdmin') {
+      return {
+        groupId: 'saas-superadmin',
+        label: 'Platforma İdarəetməsi',
+        items: [
+          { to: '/superadmin/plans', label: 'Planlar', icon: Layers },
+          { to: '/superadmin/tenants', label: 'Adminlər', icon: Users },
+          { to: '/superadmin/permissions', label: 'İcazə kataloqu', icon: KeyRound },
+          { to: '/superadmin/audit-logs', label: 'Qlobal audit', icon: FileClock },
+          { to: '/superadmin/settings', label: 'Sistem ayarları', icon: Settings },
+        ],
+      };
+    }
+    const items: Array<{ to: string; label: string; icon: typeof Crown }> = [];
+    const has = (code: string) =>
+      user.role === 'Admin' ||
+      effectivePermissions.includes('*') ||
+      effectivePermissions.includes(code);
+    if (has('admin:subscription:view')) {
+      items.push({ to: '/admin/subscription', label: 'Abunəlik', icon: Crown });
+    }
+    if (has('admin:roles:view')) {
+      items.push({ to: '/admin/roles', label: 'Vəzifələr', icon: Shield });
+    }
+    if (has('admin:users:view')) {
+      items.push({ to: '/admin/users', label: 'İstifadəçilər', icon: Users });
+    }
+    if (has('admin:audit_logs:view')) {
+      items.push({ to: '/admin/audit-logs', label: 'Audit jurnalı', icon: FileClock });
+    }
+    if (items.length === 0) return null;
+    return {
+      groupId: 'saas-tenant',
+      label: 'Təşkilat İdarəetməsi',
+      items,
+    };
+  }, [user.role, effectivePermissions]);
 
   const groupedModules = useMemo(() => {
     const accessible = filterAccessibleModules(
@@ -122,6 +170,69 @@ export function Sidebar({ collapsed, onToggleCollapse }: SidebarProps) {
           collapsed ? 'px-2 py-3.5 gap-2.5 items-center' : 'px-3.5 py-4 gap-4'
         )}
       >
+        {saasLinks && (
+          <div
+            className={cn(
+              'flex flex-col w-full',
+              collapsed ? 'items-center gap-1.5' : 'gap-1'
+            )}
+          >
+            {!collapsed && (
+              <button
+                type="button"
+                onClick={() => toggleGroup(saasLinks.groupId)}
+                className="px-3 py-1.5 flex items-center justify-between text-[11px] font-bold text-[var(--wo-text-muted)] hover:text-[var(--wo-text-primary)] transition-colors cursor-pointer rounded-xl"
+              >
+                <span>{saasLinks.label}</span>
+                <ChevronDown
+                  className={cn(
+                    'w-3.5 h-3.5 transition-transform shrink-0',
+                    collapsedGroups[saasLinks.groupId] && '-rotate-90'
+                  )}
+                />
+              </button>
+            )}
+            {(!collapsedGroups[saasLinks.groupId] || collapsed) &&
+              saasLinks.items.map((item) => {
+                const Icon = item.icon;
+                const isActive =
+                  location.pathname === item.to ||
+                  location.pathname.startsWith(`${item.to}/`);
+                const el = (
+                  <NavLink
+                    key={item.to}
+                    to={item.to}
+                    aria-label={collapsed ? item.label : undefined}
+                    className={cn(
+                      'flex items-center rounded-2xl text-[13px] font-medium transition-all duration-150 shrink-0',
+                      collapsed
+                        ? 'w-11 h-11 justify-center p-0'
+                        : 'w-full min-h-[42px] gap-3 px-3.5 py-2.5',
+                      isActive
+                        ? 'bg-[#FF4E00] text-white font-semibold shadow-[0_6px_16px_rgba(255,78,0,0.34)]'
+                        : 'text-[var(--wo-text-secondary)] hover:text-[var(--wo-text-primary)] hover:bg-black/5 dark:hover:bg-white/[0.07]'
+                    )}
+                  >
+                    <Icon className="w-[18px] h-[18px] shrink-0" />
+                    {!collapsed && <span className="truncate flex-1">{item.label}</span>}
+                  </NavLink>
+                );
+                return collapsed ? (
+                  <Tooltip
+                    key={item.to}
+                    content={item.label}
+                    side="right"
+                    className="w-full flex justify-center"
+                  >
+                    {el}
+                  </Tooltip>
+                ) : (
+                  el
+                );
+              })}
+            {!collapsed && <div className="h-px bg-[var(--wo-glass-border)] mt-2" />}
+          </div>
+        )}
         {groupedModules.map((group, groupIdx) => {
           const isGroupClosed = Boolean(collapsedGroups[group.groupId]) && !collapsed;
           return (
@@ -221,10 +332,13 @@ export function Sidebar({ collapsed, onToggleCollapse }: SidebarProps) {
         )}
       >
         {collapsed ? (
-          <Tooltip content={`${activeOrg.plan.toUpperCase()} Plan`} side="right">
+          <Tooltip
+            content={subscription?.planName ?? `${activeOrg.plan.toUpperCase()} Plan`}
+            side="right"
+          >
             <NavLink
-              to="/billing"
-              aria-label={`${activeOrg.plan.toUpperCase()} Plan`}
+              to={user.role === 'SuperAdmin' ? '/superadmin/plans' : '/admin/subscription'}
+              aria-label={subscription?.planName ?? `${activeOrg.plan.toUpperCase()} Plan`}
               className="w-11 h-11 rounded-2xl glass-surface-subtle hover:border-[var(--wo-glass-border-strong)] flex items-center justify-center transition-colors"
             >
               <Crown className="w-[18px] h-[18px] text-[#FF4E00]" />
@@ -232,7 +346,7 @@ export function Sidebar({ collapsed, onToggleCollapse }: SidebarProps) {
           </Tooltip>
         ) : (
           <NavLink
-            to="/billing"
+            to={user.role === 'SuperAdmin' ? '/superadmin/plans' : '/admin/subscription'}
             className="flex items-center gap-3 px-3 py-2.5 rounded-2xl glass-surface-subtle hover:border-[var(--wo-glass-border-strong)] transition-colors"
           >
             <div className="w-9 h-9 rounded-xl bg-[#FF4E00]/15 text-[#FF4E00] flex items-center justify-center shrink-0">
@@ -240,7 +354,7 @@ export function Sidebar({ collapsed, onToggleCollapse }: SidebarProps) {
             </div>
             <div className="min-w-0 flex-1">
               <p className="text-xs font-bold text-[var(--wo-text-primary)] truncate">
-                {activeOrg.plan.toUpperCase()} Plan
+                {subscription?.planName ?? `${activeOrg.plan.toUpperCase()} Plan`}
               </p>
               <p className="text-[11px] text-[var(--wo-text-muted)] truncate">
                 {activeOrg.name}

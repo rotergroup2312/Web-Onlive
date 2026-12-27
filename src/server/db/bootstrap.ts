@@ -3,6 +3,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { prisma } from './prisma';
 import { sha256Hex } from '../security/signing';
+import { ensureSaasCatalogAndPlansSeeded } from './saasCatalogSeed';
 import type { TenantRequestContext } from '../security/middleware';
 import type {
   IntegrationsPayload,
@@ -441,10 +442,35 @@ async function seedWebsiteContent(spec: SeedSiteSpec, orgName: string): Promise<
 let bootPromise: Promise<void> | null = null;
 
 async function ensureSqliteSchemaReady(): Promise<void> {
+  const requiredTables = [
+    'Organization',
+    'BackupLog',
+    'PageBlockRecord',
+    'SitePublishRecord',
+    'SiteModuleRecord',
+    'SiteModuleVersion',
+    'MediaLibraryItem',
+    'PlatformIntegrationSetting',
+    'UserAccount',
+    'AuthSession',
+    'Tenant',
+    'SubscriptionPlan',
+    'PermissionCatalog',
+    'PlanPermission',
+    'AdminSubscription',
+    'AdminPermissionOverride',
+    'TenantRole',
+    'RolePermission',
+    'UserTwoFactor',
+    'TwoFactorRecoveryCode',
+    'NotificationEvent',
+    'AuditLog',
+  ];
+  const inClause = requiredTables.map((t) => `'${t}'`).join(', ');
   const existingTables = await prisma.$queryRawUnsafe<Array<{ name: string }>>(
-    "SELECT name FROM sqlite_master WHERE type='table' AND name IN ('Organization', 'BackupLog', 'PageBlockRecord', 'SitePublishRecord', 'SiteModuleRecord', 'SiteModuleVersion', 'MediaLibraryItem', 'PlatformIntegrationSetting', 'UserAccount', 'AuthSession')"
+    `SELECT name FROM sqlite_master WHERE type='table' AND name IN (${inClause})`
   );
-  if (existingTables.length >= 10) {
+  if (existingTables.length >= requiredTables.length) {
     return;
   }
 
@@ -469,6 +495,7 @@ export async function bootstrapDatabase(): Promise<void> {
     await fs.mkdir(MODULE_ASSETS_STORAGE_ROOT, { recursive: true });
 
     await ensureSqliteSchemaReady();
+    await ensureSaasCatalogAndPlansSeeded();
 
     await prisma.organization.upsert({
       where: { id: 'org-baku-elektronika' },

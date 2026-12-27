@@ -1,12 +1,17 @@
 import { useEffect, useState } from 'react';
 import { Outlet } from 'react-router-dom';
 import { cn } from '../../lib/utils/cn';
+import { useAuthStore } from '../../lib/store/useAuthStore';
+import { fetchAuthMeApi } from '../../modules/auth/services/authApi';
+import { SubscriptionBanner } from '../../modules/saas/components/SubscriptionBanner';
 import { Sidebar } from './Sidebar';
 import { Topbar } from './Topbar';
 import { MobileNav } from './MobileNav';
 import { CommandPalette } from './CommandPalette';
 
 export function AppLayout() {
+  const sessionToken = useAuthStore((s) => s.sessionToken);
+  const setSaasContext = useAuthStore((s) => s.setSaasContext);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
     if (typeof window !== 'undefined') {
       return window.innerWidth >= 768 && window.innerWidth < 1200;
@@ -41,6 +46,36 @@ export function AppLayout() {
       window.removeEventListener('resize', handleResize);
     };
   }, []);
+
+  useEffect(() => {
+    if (!sessionToken) return;
+    let active = true;
+    const sync = () => {
+      fetchAuthMeApi(sessionToken)
+        .then((me) => {
+          if (!active) return;
+          setSaasContext({
+            tenantId: me.tenantId ?? null,
+            tenantName: me.tenantName ?? null,
+            tenantRoleName: me.tenantRoleName ?? null,
+            permissionsVersion: me.permissionsVersion,
+            twoFactorEnabled: me.twoFactorEnabled,
+            effectivePermissions: me.effectivePermissions ?? [],
+            deniedOverrideCodes: me.deniedOverrideCodes ?? [],
+            subscription: me.subscription ?? null,
+          });
+        })
+        .catch(() => {
+          // Non-fatal background sync
+        });
+    };
+    sync();
+    const interval = window.setInterval(sync, 45_000);
+    return () => {
+      active = false;
+      window.clearInterval(interval);
+    };
+  }, [sessionToken, setSaasContext]);
 
   return (
     <div className="min-h-screen relative bg-[var(--wo-canvas)] text-[var(--wo-text-primary)] overflow-x-clip">
@@ -79,6 +114,7 @@ export function AppLayout() {
         )}
       >
         <div className="w-full max-w-[1480px] mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-7">
+          <SubscriptionBanner />
           <Outlet />
         </div>
       </main>

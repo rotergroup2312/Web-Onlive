@@ -1,0 +1,12 @@
+DROP TABLE IF EXISTS "AuditLog";
+DROP TABLE IF EXISTS "NotificationEvent";
+DROP TABLE IF EXISTS "TwoFactorRecoveryCode";
+DROP TABLE IF EXISTS "UserTwoFactor";
+DROP TABLE IF EXISTS "RolePermission";
+DROP TABLE IF EXISTS "TenantRole";
+DROP TABLE IF EXISTS "AdminPermissionOverride";
+DROP TABLE IF EXISTS "AdminSubscription";
+DROP TABLE IF EXISTS "PlanPermission";
+DROP TABLE IF EXISTS "PermissionCatalog";
+DROP TABLE IF EXISTS "SubscriptionPlan";
+DROP TABLE IF EXISTS "Tenant";

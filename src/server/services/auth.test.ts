@@ -9,10 +9,10 @@ import {
   verifyPassword,
 } from '../security/authCrypto';
 import {
+  bootstrapInitialAdmin,
   getAuthStatus,
   getSessionUser,
   loginUserAccount,
-  registerUserAccount,
   revokeSessionToken,
 } from './authService';
 
@@ -33,63 +33,47 @@ test('scrypt password hashing and session token helpers work safely', async () =
   assert.equal(parseBearerToken('Basic abc'), null);
 });
 
-test('SQL register, duplicate rejection, login, session verification, and logout revocation', async () => {
-  const testEmail1 = 'auth-test-1@example.invalid';
-  const testEmail2 = 'auth-test-2@example.invalid';
-  const password1 = 'TestFirstPass#99';
-  const password2 = 'TestSecondPass#88';
-
-  const priorCount = await prisma.userAccount.count();
+test('one-time bootstrap creates initial SuperAdmin, locks public signup, and handles login/logout', async () => {
+  const testEmail = 'bootstrap-admin-test@example.invalid';
+  const password = 'TestAdminPass#99';
 
   try {
-    const firstReg = await registerUserAccount({
-      fullName: 'Birinci Test',
+    const bootstrapped = await bootstrapInitialAdmin({
+      fullName: 'Bootstrap Test',
       companyName: 'Test Alpha MMC',
-      email: testEmail1,
-      password: password1,
+      email: testEmail,
+      password,
     });
 
-    assert.equal(firstReg.user.email, testEmail1);
-    assert.equal(
-      firstReg.user.role,
-      priorCount === 0 ? 'SuperAdmin' : 'Admin'
-    );
-    assert.equal(JSON.stringify(firstReg).includes(password1), false);
-    assert.equal('passwordHash' in firstReg.user, false);
+    assert.equal(bootstrapped.user.email, testEmail);
+    assert.equal(bootstrapped.user.role, 'SuperAdmin');
+    assert.equal(JSON.stringify(bootstrapped).includes(password), false);
+    assert.equal('passwordHash' in bootstrapped.user, false);
 
-    // Second registration gets Admin role
-    const secondReg = await registerUserAccount({
-      fullName: 'İkinci Test',
-      companyName: 'Test Beta MMC',
-      email: testEmail2,
-      password: password2,
-    });
-    assert.equal(secondReg.user.role, 'Admin');
-
-    // Duplicate email rejected with 409
+    // Calling bootstrap a second time MUST fail with 403
     await assert.rejects(
       () =>
-        registerUserAccount({
-          fullName: 'Duplicate User',
+        bootstrapInitialAdmin({
+          fullName: 'Second Attempt',
           companyName: 'Dup MMC',
-          email: testEmail1,
-          password: password1,
+          email: 'second@example.invalid',
+          password,
         }),
-      (err: unknown) => (err as { status?: number; code?: string }).status === 409
+      (err: unknown) =>
+        (err as { status?: number; code?: string }).status === 403 &&
+        (err as { code?: string }).code === 'SETUP_ALREADY_COMPLETED'
     );
 
     // Wrong password rejected with 401
     await assert.rejects(
-      () => loginUserAccount({ email: testEmail1, password: 'WrongPassword123' }),
+      () => loginUserAccount({ email: testEmail, password: 'WrongPassword123' }),
       (err: unknown) => (err as { status?: number }).status === 401
     );
 
-    // Valid login succeeds and returns active session token
-    const loginRes = await loginUserAccount({
-      email: testEmail1,
-      password: password1,
-    });
-    assert.ok(loginRes.token.length >= 32);
+    // Valid login succeeds
+    const loginRes = await loginUserAccount({ email: testEmail, password });
+    assert.ok('token' in loginRes && loginRes.token.length >= 32);
+    if (!('token' in loginRes)) return;
 
     const status = await getAuthStatus();
     assert.equal(status.hasUsers, true);
@@ -97,20 +81,16 @@ test('SQL register, duplicate rejection, login, session verification, and logout
 
     // Session verification succeeds
     const verified = await getSessionUser(loginRes.token);
-    assert.equal(verified?.user.email, testEmail1);
+    assert.equal(verified?.user.email, testEmail);
 
     // Revoking session invalidates token immediately
     await revokeSessionToken(loginRes.token);
     const afterLogout = await getSessionUser(loginRes.token);
     assert.equal(afterLogout, null);
   } finally {
-    await prisma.userAccount.deleteMany({
-      where: { email: { in: [testEmail1, testEmail2] } },
-    });
+    await prisma.userAccount.deleteMany({ where: { email: testEmail } });
     await prisma.packageAuditLog.deleteMany({
-      where: {
-        actorName: { in: ['Birinci Test', 'İkinci Test'] },
-      },
+      where: { actorName: 'Bootstrap Test' },
     });
   }
 });

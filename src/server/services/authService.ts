@@ -196,7 +196,7 @@ export async function getAuthStatus(): Promise<AuthStatusDto> {
   };
 }
 
-export async function registerUserAccount(rawInput: unknown): Promise<AuthResultDto> {
+export async function bootstrapInitialAdmin(rawInput: unknown): Promise<AuthResultDto> {
   const input = registerInputSchema.parse(rawInput);
   const driver = getActiveDriver();
   const passwordHash = await hashPassword(input.password);
@@ -210,31 +210,25 @@ export async function registerUserAccount(rawInput: unknown): Promise<AuthResult
   const suffix = crypto.randomBytes(3).toString('hex');
   const organizationId = `org-${orgSlug}-${suffix}`;
   const websiteId = `site-${orgSlug}-${suffix}`;
+  const role: Role = 'SuperAdmin';
+  const title = 'Baş İnzibatçı';
 
   if (driver === 'mysql') {
     const pool = await getMysqlPool();
     const conn = await pool.getConnection();
     try {
       await conn.beginTransaction();
-      const [existing] = await conn.execute<Array<RowDataPacket & { id: string }>>(
-        'SELECT `id` FROM `UserAccount` WHERE `email` = ? LIMIT 1',
-        [input.email]
-      );
-      if (existing.length > 0) {
-        await conn.rollback();
-        throw new HttpApiError(
-          409,
-          'EMAIL_EXISTS',
-          'Bu e-poçt ünvanı ilə artıq hesab mövcuddur.'
-        );
-      }
-
       const [cntRows] = await conn.execute<Array<RowDataPacket & { cnt: number }>>(
         'SELECT COUNT(*) AS cnt FROM `UserAccount` FOR UPDATE'
       );
-      const isFirstUser = Number(cntRows[0]?.cnt ?? 0) === 0;
-      const role: Role = isFirstUser ? 'SuperAdmin' : 'Admin';
-      const title = isFirstUser ? 'Baş İnzibatçı' : 'Biznes İdarəçisi';
+      if (Number(cntRows[0]?.cnt ?? 0) > 0) {
+        await conn.rollback();
+        throw new HttpApiError(
+          403,
+          'SETUP_ALREADY_COMPLETED',
+          'Açıq qeydiyyat deaktiv edilib. Sistem artıq quraşdırılıb.'
+        );
+      }
 
       await conn.execute(
         `INSERT INTO \`UserAccount\`
@@ -264,25 +258,23 @@ export async function registerUserAccount(rawInput: unknown): Promise<AuthResult
 
       await conn.commit();
 
-      const publicUser = toPublicUser({
-        id: userId,
-        fullName: input.fullName,
-        email: input.email,
-        passwordHash: '',
-        role,
-        title,
-        organizationId,
-        organizationName: input.companyName,
-        websiteId,
-        isActive: 1,
-        lastLoginAt: now,
-        createdAt: now,
-      });
-
       return {
         token: rawToken,
         expiresAt: expiresAt.toISOString(),
-        user: publicUser,
+        user: toPublicUser({
+          id: userId,
+          fullName: input.fullName,
+          email: input.email,
+          passwordHash: '',
+          role,
+          title,
+          organizationId,
+          organizationName: input.companyName,
+          websiteId,
+          isActive: 1,
+          lastLoginAt: now,
+          createdAt: now,
+        }),
         databaseDriver: 'mysql',
       };
     } catch (err) {
@@ -295,23 +287,15 @@ export async function registerUserAccount(rawInput: unknown): Promise<AuthResult
 
   await bootstrapDatabase();
 
-  const existing = await prisma.userAccount.findUnique({
-    where: { email: input.email },
-    select: { id: true },
-  });
-  if (existing) {
-    throw new HttpApiError(
-      409,
-      'EMAIL_EXISTS',
-      'Bu e-poçt ünvanı ilə artıq hesab mövcuddur.'
-    );
-  }
-
   const created = await prisma.$transaction(async (tx) => {
     const userCount = await tx.userAccount.count();
-    const isFirstUser = userCount === 0;
-    const role: Role = isFirstUser ? 'SuperAdmin' : 'Admin';
-    const title = isFirstUser ? 'Baş İnzibatçı' : 'Biznes İdarəçisi';
+    if (userCount > 0) {
+      throw new HttpApiError(
+        403,
+        'SETUP_ALREADY_COMPLETED',
+        'Açıq qeydiyyat deaktiv edilib. Sistem artıq quraşdırılıb.'
+      );
+    }
 
     const user = await tx.userAccount.create({
       data: {
@@ -346,9 +330,9 @@ export async function registerUserAccount(rawInput: unknown): Promise<AuthResult
     created.websiteId,
     created.fullName,
     created.role,
-    'AUTH_REGISTERED',
+    'AUTH_BOOTSTRAP',
     'SUCCESS',
-    `Yeni hesab yaradıldı (${created.email})`
+    `İlk SuperAdmin hesabı yaradıldı (${created.email})`
   );
 
   return {
@@ -359,7 +343,15 @@ export async function registerUserAccount(rawInput: unknown): Promise<AuthResult
   };
 }
 
-export async function loginUserAccount(rawInput: unknown): Promise<AuthResultDto> {
+export interface TwoFactorChallengeResultDto {
+  requiresTwoFactor: true;
+  challengeToken: string;
+  userEmail: string;
+}
+
+export async function loginUserAccount(
+  rawInput: unknown
+): Promise<AuthResultDto | TwoFactorChallengeResultDto> {
   const input = loginInputSchema.parse(rawInput);
   const driver = getActiveDriver();
   const now = new Date();
@@ -413,6 +405,7 @@ export async function loginUserAccount(rawInput: unknown): Promise<AuthResultDto
 
   const user = await prisma.userAccount.findUnique({
     where: { email: input.email },
+    include: { twoFactor: true },
   });
   if (!user || !user.isActive) {
     throw new HttpApiError(
@@ -440,6 +433,16 @@ export async function loginUserAccount(rawInput: unknown): Promise<AuthResultDto
     );
   }
 
+  // Optional 2FA: if enabled for this account, issue short-lived challenge token first
+  if (user.twoFactor?.enabled) {
+    const { createTwoFactorChallengeToken } = await import('../security/totp');
+    return {
+      requiresTwoFactor: true,
+      challengeToken: createTwoFactorChallengeToken(user.id),
+      userEmail: user.email,
+    };
+  }
+
   const updatedUser = await prisma.$transaction(async (tx) => {
     const u = await tx.userAccount.update({
       where: { id: user.id },
@@ -450,6 +453,8 @@ export async function loginUserAccount(rawInput: unknown): Promise<AuthResultDto
         id: sessionId,
         tokenHash,
         userId: user.id,
+        tenantId: user.tenantId ?? null,
+        twoFactorVerified: false,
         expiresAt,
       },
     });
@@ -464,6 +469,81 @@ export async function loginUserAccount(rawInput: unknown): Promise<AuthResultDto
     'AUTH_LOGIN',
     'SUCCESS',
     `İstifadəçi daxil oldu (${updatedUser.email})`
+  );
+
+  return {
+    token: rawToken,
+    expiresAt: expiresAt.toISOString(),
+    user: toPublicUser(updatedUser),
+    databaseDriver: 'sqlite',
+  };
+}
+
+export async function completeTwoFactorLogin(input: {
+  challengeToken: string;
+  code: string;
+}): Promise<AuthResultDto> {
+  await bootstrapDatabase();
+  const { verifyTwoFactorChallengeToken } = await import('../security/totp');
+  const { verifyUserTwoFactorCode } = await import('./twoFactorService');
+
+  const payload = verifyTwoFactorChallengeToken(input.challengeToken);
+  if (!payload) {
+    throw new HttpApiError(
+      401,
+      'CHALLENGE_EXPIRED',
+      '2FA təsdiq sessiyasının vaxtı bitib. Yenidən daxil olun.'
+    );
+  }
+
+  const user = await prisma.userAccount.findUnique({
+    where: { id: payload.userId },
+  });
+  if (!user || !user.isActive) {
+    throw new HttpApiError(401, 'INVALID_CREDENTIALS', 'Hesab tapılmadı və ya deaktivdir.');
+  }
+
+  const check = await verifyUserTwoFactorCode(user.id, input.code);
+  if (!check.ok) {
+    throw new HttpApiError(
+      401,
+      'INVALID_TWO_FACTOR_CODE',
+      'Təsdiq kodu və ya bərpa kodu yanlışdır.'
+    );
+  }
+
+  const now = new Date();
+  const expiresAt = new Date(now.getTime() + SESSION_TTL_MS);
+  const rawToken = generateSessionToken();
+  const tokenHash = hashSessionToken(rawToken);
+  const sessionId = `ses_${crypto.randomBytes(10).toString('hex')}`;
+
+  const updatedUser = await prisma.$transaction(async (tx) => {
+    const u = await tx.userAccount.update({
+      where: { id: user.id },
+      data: { lastLoginAt: now },
+    });
+    await tx.authSession.create({
+      data: {
+        id: sessionId,
+        tokenHash,
+        userId: user.id,
+        tenantId: user.tenantId ?? null,
+        twoFactorVerified: true,
+        expiresAt,
+      },
+    });
+    return u;
+  });
+
+  await logAuthAudit(
+    updatedUser.organizationId,
+    updatedUser.websiteId,
+    updatedUser.fullName,
+    updatedUser.role,
+    'AUTH_LOGIN_2FA',
+    'SUCCESS',
+    `2FA ilə giriş tamamlandı (${check.method || 'totp'})`
   );
 
   return {

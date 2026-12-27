@@ -54,11 +54,46 @@ export async function fetchAuthStatus(): Promise<AuthStatusResponse> {
   return parseJson<AuthStatusResponse>(res);
 }
 
+export interface AuthTwoFactorChallengeResponse {
+  requiresTwoFactor: true;
+  challengeToken: string;
+  userEmail: string;
+}
+
+export interface AuthMeResponse {
+  user: AuthUserDto;
+  databaseDriver: 'mysql' | 'sqlite';
+  tenantId?: string | null;
+  tenantName?: string | null;
+  tenantRoleId?: string | null;
+  tenantRoleName?: string | null;
+  permissionsVersion?: number;
+  twoFactorEnabled?: boolean;
+  effectivePermissions?: string[];
+  deniedOverrideCodes?: string[];
+  subscription?: import('../../saas/types').SubscriptionSummaryDto | null;
+}
+
 export async function loginApi(payload: {
   email: string;
   password: string;
-}): Promise<AuthSessionResponse> {
+}): Promise<AuthSessionResponse | AuthTwoFactorChallengeResponse> {
   const res = await fetch('/api/auth/login', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Requested-With': 'XMLHttpRequest',
+    },
+    body: JSON.stringify(payload),
+  });
+  return parseJson<AuthSessionResponse | AuthTwoFactorChallengeResponse>(res);
+}
+
+export async function verifyTwoFactorLoginApi(payload: {
+  challengeToken: string;
+  code: string;
+}): Promise<AuthSessionResponse> {
+  const res = await fetch('/api/auth/2fa/verify', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -69,13 +104,24 @@ export async function loginApi(payload: {
   return parseJson<AuthSessionResponse>(res);
 }
 
-export async function registerApi(payload: {
+export async function fetchAuthMeApi(token: string): Promise<AuthMeResponse> {
+  const res = await fetch('/api/auth/me', {
+    method: 'GET',
+    headers: {
+      'X-Requested-With': 'XMLHttpRequest',
+      Authorization: `Bearer ${token}`,
+    },
+  });
+  return parseJson<AuthMeResponse>(res);
+}
+
+export async function bootstrapAdminApi(payload: {
   fullName: string;
   companyName: string;
   email: string;
   password: string;
 }): Promise<AuthSessionResponse> {
-  const res = await fetch('/api/auth/register', {
+  const res = await fetch('/api/auth/bootstrap', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',

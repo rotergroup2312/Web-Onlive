@@ -240,10 +240,28 @@ interface AuthTenantState {
   sessionToken: string | null;
   authDatabaseDriver: 'mysql' | 'sqlite';
   user: AuthUser;
+  tenantId: string | null;
+  tenantName: string | null;
+  tenantRoleName: string | null;
+  permissionsVersion: number;
+  twoFactorEnabled: boolean;
+  effectivePermissions: string[];
+  deniedOverrideCodes: string[];
+  subscription: import('../../modules/saas/types').SubscriptionSummaryDto | null;
   organizations: OrganizationTenant[];
   activeOrganizationId: string;
   activeWebsiteId: string;
   featureFlags: Record<string, boolean>;
+  setSaasContext: (ctx: {
+    tenantId?: string | null;
+    tenantName?: string | null;
+    tenantRoleName?: string | null;
+    permissionsVersion?: number;
+    twoFactorEnabled?: boolean;
+    effectivePermissions?: string[];
+    deniedOverrideCodes?: string[];
+    subscription?: import('../../modules/saas/types').SubscriptionSummaryDto | null;
+  }) => void;
   setAuthSession: (payload: {
     token: string;
     user: {
@@ -298,10 +316,44 @@ export const useAuthStore = create<AuthTenantState>((set, get) => ({
   sessionToken: null,
   authDatabaseDriver: 'sqlite',
   user: DEFAULT_USER,
+  tenantId: null,
+  tenantName: null,
+  tenantRoleName: null,
+  permissionsVersion: 1,
+  twoFactorEnabled: false,
+  effectivePermissions: [],
+  deniedOverrideCodes: [],
+  subscription: null,
   organizations: initialTenants.organizations,
   activeOrganizationId: initialTenants.activeOrganizationId,
   activeWebsiteId: initialTenants.activeWebsiteId,
   featureFlags: {},
+
+  setSaasContext: (ctx) =>
+    set((state) => ({
+      tenantId: ctx.tenantId !== undefined ? ctx.tenantId : state.tenantId,
+      tenantName: ctx.tenantName !== undefined ? ctx.tenantName : state.tenantName,
+      tenantRoleName:
+        ctx.tenantRoleName !== undefined ? ctx.tenantRoleName : state.tenantRoleName,
+      permissionsVersion:
+        ctx.permissionsVersion !== undefined
+          ? ctx.permissionsVersion
+          : state.permissionsVersion,
+      twoFactorEnabled:
+        ctx.twoFactorEnabled !== undefined
+          ? ctx.twoFactorEnabled
+          : state.twoFactorEnabled,
+      effectivePermissions:
+        ctx.effectivePermissions !== undefined
+          ? ctx.effectivePermissions
+          : state.effectivePermissions,
+      deniedOverrideCodes:
+        ctx.deniedOverrideCodes !== undefined
+          ? ctx.deniedOverrideCodes
+          : state.deniedOverrideCodes,
+      subscription:
+        ctx.subscription !== undefined ? ctx.subscription : state.subscription,
+    })),
 
   setAuthSession: ({ token, user: authUser, databaseDriver }) =>
     set((state) => {
@@ -436,7 +488,19 @@ export const useAuthStore = create<AuthTenantState>((set, get) => ({
     });
   },
 
-  logout: () => set({ isAuthenticated: false, sessionToken: null }),
+  logout: () =>
+    set({
+      isAuthenticated: false,
+      sessionToken: null,
+      tenantId: null,
+      tenantName: null,
+      tenantRoleName: null,
+      permissionsVersion: 1,
+      twoFactorEnabled: false,
+      effectivePermissions: [],
+      deniedOverrideCodes: [],
+      subscription: null,
+    }),
 
   setRole: (role) =>
     set((state) => ({

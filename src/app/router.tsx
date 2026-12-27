@@ -15,8 +15,20 @@ import { UpgradePlanView } from '../components/shared/UpgradePlanView';
 import { Button, GlassCard, Skeleton } from '../components/ui';
 
 const LoginPage = lazy(() => import('../modules/auth/pages/LoginPage'));
-const RegisterPage = lazy(() => import('../modules/auth/pages/RegisterPage'));
 const ForgotPasswordPage = lazy(() => import('../modules/auth/pages/ForgotPasswordPage'));
+
+// Stage 6 SaaS RBAC, Plans, Security & Notifications pages
+const PlansPage = lazy(() => import('../modules/saas/pages/PlansPage'));
+const TenantsPage = lazy(() => import('../modules/saas/pages/TenantsPage'));
+const TenantDetailPage = lazy(() => import('../modules/saas/pages/TenantDetailPage'));
+const PermissionCatalogPage = lazy(() => import('../modules/saas/pages/PermissionCatalogPage'));
+const GlobalAuditLogsPage = lazy(() => import('../modules/saas/pages/GlobalAuditLogsPage'));
+const AdminSubscriptionPage = lazy(() => import('../modules/saas/pages/AdminSubscriptionPage'));
+const AdminRolesPage = lazy(() => import('../modules/saas/pages/AdminRolesPage'));
+const AdminUsersPage = lazy(() => import('../modules/saas/pages/AdminUsersPage'));
+const TenantAuditLogsPage = lazy(() => import('../modules/saas/pages/TenantAuditLogsPage'));
+const SecuritySettingsPage = lazy(() => import('../modules/saas/pages/SecuritySettingsPage'));
+const NotificationsPage = lazy(() => import('../modules/saas/pages/NotificationsPage'));
 
 function PageLoader() {
   return (
@@ -100,6 +112,18 @@ function ProtectedShell() {
   return <AppLayout />;
 }
 
+function SuperAdminGuard({ children }: { children: React.ReactNode }) {
+  const role = useAuthStore((s) => s.user.role);
+  if (role !== 'SuperAdmin') {
+    return <ForbiddenPage />;
+  }
+  return <Suspense fallback={<PageLoader />}>{children}</Suspense>;
+}
+
+function LazyRoute({ children }: { children: React.ReactNode }) {
+  return <Suspense fallback={<PageLoader />}>{children}</Suspense>;
+}
+
 export function AppRouter() {
   return (
     <BrowserRouter>
@@ -112,14 +136,7 @@ export function AppRouter() {
             </Suspense>
           }
         />
-        <Route
-          path="/register"
-          element={
-            <Suspense fallback={<PageLoader />}>
-              <RegisterPage />
-            </Suspense>
-          }
-        />
+        <Route path="/register" element={<Navigate to="/login" replace />} />
         <Route
           path="/forgot-password"
           element={
@@ -138,6 +155,100 @@ export function AppRouter() {
               element={<ModuleGuard manifest={manifest} />}
             />
           ))}
+          {/* SuperAdmin SaaS Routes */}
+          <Route
+            path="/superadmin/plans"
+            element={
+              <SuperAdminGuard>
+                <PlansPage />
+              </SuperAdminGuard>
+            }
+          />
+          <Route
+            path="/superadmin/tenants"
+            element={
+              <SuperAdminGuard>
+                <TenantsPage />
+              </SuperAdminGuard>
+            }
+          />
+          <Route
+            path="/superadmin/tenants/:tenantId"
+            element={
+              <SuperAdminGuard>
+                <TenantDetailPage />
+              </SuperAdminGuard>
+            }
+          />
+          <Route
+            path="/superadmin/permissions"
+            element={
+              <SuperAdminGuard>
+                <PermissionCatalogPage />
+              </SuperAdminGuard>
+            }
+          />
+          <Route
+            path="/superadmin/audit-logs"
+            element={
+              <SuperAdminGuard>
+                <GlobalAuditLogsPage />
+              </SuperAdminGuard>
+            }
+          />
+
+          {/* Tenant Admin Routes */}
+          <Route
+            path="/admin/subscription"
+            element={
+              <LazyRoute>
+                <AdminSubscriptionPage />
+              </LazyRoute>
+            }
+          />
+          <Route
+            path="/admin/roles"
+            element={
+              <LazyRoute>
+                <AdminRolesPage />
+              </LazyRoute>
+            }
+          />
+          <Route
+            path="/admin/users"
+            element={
+              <LazyRoute>
+                <AdminUsersPage />
+              </LazyRoute>
+            }
+          />
+          <Route
+            path="/admin/audit-logs"
+            element={
+              <LazyRoute>
+                <TenantAuditLogsPage />
+              </LazyRoute>
+            }
+          />
+
+          {/* Security / Optional 2FA & Notifications */}
+          <Route
+            path="/settings/security"
+            element={
+              <LazyRoute>
+                <SecuritySettingsPage />
+              </LazyRoute>
+            }
+          />
+          <Route
+            path="/notifications"
+            element={
+              <LazyRoute>
+                <NotificationsPage />
+              </LazyRoute>
+            }
+          />
+
           <Route path="/403" element={<ForbiddenPage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Route>

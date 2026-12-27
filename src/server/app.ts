@@ -5,6 +5,9 @@ import { createSiteModulesRouter } from './routes/siteModules';
 import { createMediaLibraryRouter } from './routes/mediaLibrary';
 import { createPlatformSettingsRouter } from './routes/platformSettings';
 import { createAuthRouter } from './routes/auth';
+import { createSuperAdminRouter } from './routes/superadmin';
+import { createTenantRouter } from './routes/tenant';
+import { createNotificationsRouter } from './routes/notifications';
 import { sanitizedErrorHandler } from './security/middleware';
 
 export function createApiApp(): express.Express {
@@ -18,6 +21,9 @@ export function createApiApp(): express.Express {
   });
 
   app.use('/api', createAuthRouter());
+  app.use('/api', createSuperAdminRouter());
+  app.use('/api', createTenantRouter());
+  app.use('/api', createNotificationsRouter());
   app.use('/api', createPackagesRouter());
   app.use('/api', createPageBlocksRouter());
   app.use('/api', createSiteModulesRouter());

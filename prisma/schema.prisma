@@ -9,6 +9,7 @@ datasource db {
 
 model Organization {
   id            String   @id
+  tenantId      String?
   name          String
   industry      String
   categoryId    String
@@ -19,11 +20,14 @@ model Organization {
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
+  tenant         Tenant?        @relation(fields: [tenantId], references: [id], onDelete: SetNull)
   websites       Website[]
   themeVersions  ThemeVersion[]
   assets         AssetRecord[]
   importBackups  ImportBackup[]
   importJobs     ImportJob[]
+
+  @@index([tenantId])
 }
 
 model Website {
@@ -456,6 +460,9 @@ model PlatformIntegrationSetting {
 
 model UserAccount {
   id               String    @id @default(cuid())
+  tenantId         String?
+  tenantRoleId     String?
+  createdByUserId  String?
   fullName         String
   email            String    @unique
   passwordHash     String
@@ -469,22 +476,262 @@ model UserAccount {
   createdAt        DateTime  @default(now())
   updatedAt        DateTime  @updatedAt
 
-  sessions AuthSession[]
+  tenant        Tenant?                 @relation(fields: [tenantId], references: [id], onDelete: SetNull)
+  tenantRole    TenantRole?             @relation(fields: [tenantRoleId], references: [id], onDelete: SetNull)
+  sessions      AuthSession[]
+  twoFactor     UserTwoFactor?
+  recoveryCodes TwoFactorRecoveryCode[]
+  subscriptions AdminSubscription[]
+  notifications NotificationEvent[]
 
   @@index([role])
   @@index([organizationId])
+  @@index([tenantId])
+  @@index([tenantRoleId])
 }
 
 model AuthSession {
-  id        String    @id @default(cuid())
-  tokenHash String    @unique
-  userId    String
-  expiresAt DateTime
-  revokedAt DateTime?
-  createdAt DateTime  @default(now())
+  id                String    @id @default(cuid())
+  tokenHash         String    @unique
+  userId            String
+  tenantId          String?
+  twoFactorVerified Boolean   @default(false)
+  ipAddress         String?
+  userAgent         String?
+  expiresAt         DateTime
+  revokedAt         DateTime?
+  createdAt         DateTime  @default(now())
 
   user UserAccount @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
+  @@index([tenantId])
   @@index([expiresAt])
 }
+
+model Tenant {
+  id                 String   @id @default(cuid())
+  name               String
+  slug               String   @unique
+  status             String   @default("ACTIVE")
+  permissionsVersion Int      @default(1)
+  createdByUserId    String?
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  organizations Organization[]
+  users         UserAccount[]
+  subscriptions AdminSubscription[]
+  roles         TenantRole[]
+  overrides     AdminPermissionOverride[]
+  notifications NotificationEvent[]
+  auditLogs     AuditLog[]
+
+  @@index([status])
+}
+
+model SubscriptionPlan {
+  id               String   @id @default(cuid())
+  code             String   @unique
+  name             String
+  description      String   @default("")
+  price            Float    @default(0)
+  currency         String   @default("AZN")
+  durationUnit     String   @default("MONTH")
+  durationValue    Int      @default(1)
+  trialDays        Int      @default(0)
+  maxOrganizations Int      @default(1)
+  maxWebsites      Int      @default(1)
+  maxUsers         Int      @default(5)
+  maxStorageMb     Int      @default(500)
+  isActive         Boolean  @default(true)
+  isSystem         Boolean  @default(false)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  permissions   PlanPermission[]
+  subscriptions AdminSubscription[]
+
+  @@index([isActive])
+}
+
+model PermissionCatalog {
+  id          String   @id @default(cuid())
+  moduleKey   String
+  moduleLabel String
+  screenKey   String
+  screenLabel String
+  actionKey   String
+  actionLabel String
+  code        String   @unique
+  isCustom    Boolean  @default(false)
+  isActive    Boolean  @default(true)
+  sortOrder   Int      @default(0)
+  description String   @default("")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  planPermissions PlanPermission[]
+  rolePermissions RolePermission[]
+  adminOverrides  AdminPermissionOverride[]
+
+  @@index([moduleKey, screenKey])
+  @@index([isActive])
+}
+
+model PlanPermission {
+  id           String   @id @default(cuid())
+  planId       String
+  permissionId String
+  createdAt    DateTime @default(now())
+
+  plan       SubscriptionPlan  @relation(fields: [planId], references: [id], onDelete: Cascade)
+  permission PermissionCatalog @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@unique([planId, permissionId])
+  @@index([planId])
+  @@index([permissionId])
+}
+
+model AdminSubscription {
+  id            String    @id @default(cuid())
+  tenantId      String
+  adminUserId   String
+  planId        String
+  status        String    @default("ACTIVE")
+  startsAt      DateTime  @default(now())
+  trialEndsAt   DateTime?
+  endsAt        DateTime?
+  graceEndsAt   DateTime?
+  suspendedAt   DateTime?
+  suspendReason String?
+  isCurrent     Boolean   @default(true)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  tenant    Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  adminUser UserAccount      @relation(fields: [adminUserId], references: [id], onDelete: Cascade)
+  plan      SubscriptionPlan @relation(fields: [planId], references: [id], onDelete: Restrict)
+
+  @@index([tenantId, isCurrent])
+  @@index([status, endsAt])
+  @@index([planId])
+}
+
+model AdminPermissionOverride {
+  id              String   @id @default(cuid())
+  tenantId        String
+  adminUserId     String
+  permissionId    String
+  effect          String   @default("DENY")
+  reason          String   @default("")
+  createdByUserId String
+  createdAt       DateTime @default(now())
+
+  tenant     Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  permission PermissionCatalog @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, permissionId])
+  @@index([tenantId])
+  @@index([adminUserId])
+}
+
+model TenantRole {
+  id          String   @id @default(cuid())
+  tenantId    String
+  name        String
+  description String   @default("")
+  isActive    Boolean  @default(true)
+  isSystem    Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  tenant      Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  permissions RolePermission[]
+  users       UserAccount[]
+
+  @@unique([tenantId, name])
+  @@index([tenantId])
+}
+
+model RolePermission {
+  id           String   @id @default(cuid())
+  roleId       String
+  permissionId String
+  createdAt    DateTime @default(now())
+
+  role       TenantRole        @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission PermissionCatalog @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@unique([roleId, permissionId])
+  @@index([roleId])
+  @@index([permissionId])
+}
+
+model UserTwoFactor {
+  id              String    @id @default(cuid())
+  userId          String    @unique
+  enabled         Boolean   @default(false)
+  encryptedSecret String
+  verifiedAt      DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  user UserAccount @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model TwoFactorRecoveryCode {
+  id        String    @id @default(cuid())
+  userId    String
+  codeHash  String
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user UserAccount @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, usedAt])
+}
+
+model NotificationEvent {
+  id           String    @id @default(cuid())
+  tenantId     String?
+  userId       String?
+  type         String
+  title        String
+  message      String
+  channel      String    @default("BOTH")
+  emailStatus  String    @default("SKIPPED")
+  dedupeKey    String    @unique
+  readAt       DateTime?
+  metadataJson String    @default("{}")
+  createdAt    DateTime  @default(now())
+
+  tenant Tenant?      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user   UserAccount? @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, createdAt])
+  @@index([userId, readAt])
+}
+
+model AuditLog {
+  id          String   @id @default(cuid())
+  tenantId    String?
+  actorUserId String?
+  actorName   String
+  actorRole   String
+  action      String
+  entityType  String
+  entityId    String
+  beforeJson  String?
+  afterJson   String?
+  ipAddress   String?
+  userAgent   String?
+  createdAt   DateTime @default(now())
+
+  tenant Tenant? @relation(fields: [tenantId], references: [id], onDelete: SetNull)
+
+  @@index([tenantId, createdAt])
+  @@index([actorUserId, createdAt])
+  @@index([entityType, entityId])
+}
+

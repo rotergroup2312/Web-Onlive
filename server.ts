@@ -5,6 +5,7 @@ import express from 'express';
 import { createApiApp } from './src/server/app';
 import { bootstrapDatabase } from './src/server/db/bootstrap';
 import { startBackupScheduler } from './src/lib/backup-scheduler';
+import { startSubscriptionLifecycleScheduler } from './src/server/services/subscriptionScheduler';
 
 const IS_PROD = process.env.NODE_ENV === 'production';
 const APP_FALLBACK_PORT = Number(process.env.DEFAULT_APP_PORT || 3000);
@@ -19,6 +20,7 @@ const PORT = IS_PROD
 async function startServer() {
   await bootstrapDatabase();
   const schedInfo = startBackupScheduler();
+  startSubscriptionLifecycleScheduler();
   console.log(
     `[Web Onlive] Weekly backup scheduler active (${schedInfo.cron}, next Sunday 03:00: ${schedInfo.nextSunday03At})`
   );

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
@@ -21,6 +21,11 @@ import { setAppLanguage } from '../../lib/i18n';
 import type { Role } from '../../lib/rbac/types';
 import { useAuthStore } from '../../lib/store/useAuthStore';
 import { logoutApi } from '../../modules/auth/services/authApi';
+import {
+  fetchNotifications,
+  markAllNotificationsReadApi,
+} from '../../modules/saas/services/saasApi';
+import type { NotificationItemDto } from '../../modules/saas/types';
 import { useTheme } from '../../lib/theme/useTheme';
 import { getInitials } from '../../lib/utils/format';
 import { cn } from '../../lib/utils/cn';
@@ -35,34 +40,6 @@ export interface TopbarProps {
 }
 
 const ROLES: Role[] = ['SuperAdmin', 'Admin', 'Manager', 'Employee', 'User'];
-
-interface NotificationItem {
-  id: string;
-  title: string;
-  time: string;
-  read: boolean;
-}
-
-const INITIAL_NOTIFICATIONS: NotificationItem[] = [
-  {
-    id: 'n1',
-    title: 'iPhone 15 Pro anbar qalığı 3 ədəddən azdır',
-    time: '10 dəq əvvəl',
-    read: false,
-  },
-  {
-    id: 'n2',
-    title: 'AzərTech MMC müqavilə təsdiqi gözləyir',
-    time: '25 dəq əvvəl',
-    read: false,
-  },
-  {
-    id: 'n3',
-    title: 'Yeni sifariş #WO-2051 qəbul edildi (1,450 ₼)',
-    time: '1 saat əvvəl',
-    read: true,
-  },
-];
 
 export function Topbar({
   sidebarCollapsed,
@@ -85,11 +62,33 @@ export function Topbar({
   const logout = useAuthStore((s) => s.logout);
   const sessionToken = useAuthStore((s) => s.sessionToken);
 
-  const [notifications, setNotifications] = useState<NotificationItem[]>(INITIAL_NOTIFICATIONS);
+  const [notifications, setNotifications] = useState<NotificationItemDto[]>([]);
+  const [unreadCount, setUnreadCount] = useState(0);
   const [orgModalOpen, setOrgModalOpen] = useState(false);
   const [siteModalOpen, setSiteModalOpen] = useState(false);
   const [siteModalOrgId, setSiteModalOrgId] = useState<string | undefined>(undefined);
-  const unreadCount = notifications.filter((n) => !n.read).length;
+
+  useEffect(() => {
+    if (!sessionToken) return;
+    let active = true;
+    const load = () => {
+      fetchNotifications(false)
+        .then((res) => {
+          if (!active) return;
+          setNotifications(res.items.slice(0, 6));
+          setUnreadCount(res.unreadCount);
+        })
+        .catch(() => {
+          // Non-fatal in topbar
+        });
+    };
+    load();
+    const timer = window.setInterval(load, 60_000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, [sessionToken]);
 
   const activeModule = useMemo(
     () => findModuleByPath(moduleRegistry, location.pathname),
@@ -114,7 +113,17 @@ export function Topbar({
   };
 
   const markAllRead = () => {
-    setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
+    if (!sessionToken) return;
+    markAllNotificationsReadApi()
+      .then(() => {
+        setNotifications((prev) =>
+          prev.map((n) => ({ ...n, readAt: n.readAt ?? new Date().toISOString() }))
+        );
+        setUnreadCount(0);
+      })
+      .catch(() => {
+        // Non-fatal
+      });
   };
 
   return (
@@ -329,7 +338,7 @@ export function Topbar({
             </button>
           }
         >
-          {() => (
+          {(close) => (
             <div className="flex flex-col gap-2">
               <div className="flex items-center justify-between px-1">
                 <span className="text-xs font-bold text-[var(--wo-text-primary)]">
@@ -346,23 +355,39 @@ export function Topbar({
                 )}
               </div>
               <div className="flex flex-col gap-1.5 max-h-64 overflow-y-auto">
-                {notifications.map((n) => (
-                  <div
-                    key={n.id}
-                    className={cn(
-                      'p-2.5 rounded-xl text-xs transition-colors',
-                      n.read
-                        ? 'text-[var(--wo-text-muted)]'
-                        : 'bg-[#FF4E00]/8 text-[var(--wo-text-primary)] font-medium'
-                    )}
-                  >
-                    <p className="leading-snug">{n.title}</p>
-                    <span className="text-[10px] text-[var(--wo-text-muted)] mt-1 block">
-                      {n.time}
-                    </span>
-                  </div>
-                ))}
+                {notifications.length === 0 ? (
+                  <p className="p-3 text-center text-xs text-[var(--wo-text-muted)]">
+                    Bildiriş yoxdur.
+                  </p>
+                ) : (
+                  notifications.map((n) => (
+                    <div
+                      key={n.id}
+                      className={cn(
+                        'p-2.5 rounded-xl text-xs transition-colors',
+                        n.readAt
+                          ? 'text-[var(--wo-text-muted)]'
+                          : 'bg-[#FF4E00]/8 text-[var(--wo-text-primary)] font-medium'
+                      )}
+                    >
+                      <p className="leading-snug">{n.title}</p>
+                      <span className="text-[10px] text-[var(--wo-text-muted)] mt-1 block tabular-nums">
+                        {new Date(n.createdAt).toLocaleString('az-AZ')}
+                      </span>
+                    </div>
+                  ))
+                )}
               </div>
+              <button
+                type="button"
+                onClick={() => {
+                  close();
+                  navigate('/notifications');
+                }}
+                className="w-full pt-2 border-t border-[var(--wo-glass-border)] text-center text-xs font-semibold text-[#FF4E00] hover:underline cursor-pointer"
+              >
+                Bütün bildirişlərə bax
+              </button>
             </div>
           )}
         </Dropdown>
@@ -495,11 +520,22 @@ export function Topbar({
                 type="button"
                 onClick={() => {
                   close();
+                  navigate('/settings/security');
+                }}
+                className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold text-[var(--wo-text-secondary)] hover:text-[var(--wo-text-primary)] hover:bg-black/5 dark:hover:bg-white/8 transition-colors cursor-pointer border-t border-[var(--wo-glass-border)] mt-1"
+              >
+                <Shield className="w-4 h-4 text-[#FF4E00]" />
+                <span>Təhlükəsizlik və 2FA</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  close();
                   void logoutApi(sessionToken);
                   logout();
                   navigate('/login');
                 }}
-                className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold text-red-500 hover:bg-red-500/10 transition-colors cursor-pointer border-t border-[var(--wo-glass-border)] mt-1"
+                className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold text-red-500 hover:bg-red-500/10 transition-colors cursor-pointer"
               >
                 <LogOut className="w-4 h-4" />
                 <span>{t('app.logout')}</span>
