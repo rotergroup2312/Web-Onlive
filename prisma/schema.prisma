@@ -1,0 +1,455 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Organization {
+  id            String   @id
+  name          String
+  industry      String
+  categoryId    String
+  subCategoryId String
+  plan          String   @default("pro")
+  city          String   @default("Bakı")
+  description   String   @default("")
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  websites       Website[]
+  themeVersions  ThemeVersion[]
+  assets         AssetRecord[]
+  importBackups  ImportBackup[]
+  importJobs     ImportJob[]
+}
+
+model Website {
+  id                   String   @id
+  organizationId       String
+  name                 String
+  domain               String
+  status               String   @default("draft")
+  categoryId           String   @default("diger-sayt-novleri")
+  subCategoryId        String   @default("diger")
+  description          String   @default("")
+  activeThemeVersionId String?
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  organization    Organization          @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  activeTheme     ThemeVersion?         @relation("WebsiteActiveTheme", fields: [activeThemeVersionId], references: [id], onDelete: SetNull)
+  themeVersions   ThemeVersion[]        @relation("WebsiteThemeVersions")
+  pageBlocks      PageBlockRecord[]
+  splashConfig    SplashConfigRecord?
+  menuCategories  MenuCategoryRecord[]
+  menuItems       MenuItemRecord[]
+  siteSettings     SiteSettingsRecord?
+  siteIntegration  SiteIntegrationRecord?
+  exportSchedule   ExportSchedule?
+  scheduledBackups ScheduledBackup[]
+  publishRecords   SitePublishRecord[]
+  siteModules      SiteModuleRecord[]
+  mediaItems       MediaLibraryItem[]
+}
+
+model ThemeVersion {
+  id            String    @id @default(cuid())
+  tenantId      String
+  websiteId     String
+  versionNumber Int
+  name          String
+  data          String
+  status        String    @default("DRAFT")
+  source        String    @default("MANUAL")
+  createdBy     String
+  createdAt     DateTime  @default(now())
+  publishedAt   DateTime?
+
+  organization     Organization @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  website          Website      @relation("WebsiteThemeVersions", fields: [websiteId], references: [id], onDelete: Cascade)
+  activeOnWebsites Website[]    @relation("WebsiteActiveTheme")
+
+  @@index([tenantId, websiteId, status])
+}
+
+model PageBlockRecord {
+  id          String   @id @default(cuid())
+  tenantId    String
+  websiteId   String
+  externalId  String
+  type        String
+  order       Int      @default(0)
+  visible     Boolean  @default(true)
+  propsJson   String
+  contentHash String
+  updatedAt   DateTime @updatedAt
+
+  website Website @relation(fields: [websiteId], references: [id], onDelete: Cascade)
+
+  @@unique([websiteId, externalId])
+  @@index([tenantId, websiteId])
+}
+
+model SplashConfigRecord {
+  id              String   @id @default(cuid())
+  tenantId        String
+  websiteId       String   @unique
+  enabled         Boolean  @default(true)
+  durationMs      Int      @default(800)
+  logoAssetId     String?
+  backgroundColor String   @default("#161311")
+  accentColor     String   @default("#FF4E00")
+  headline        String   @default("")
+  subheadline     String   @default("")
+  animation       String   @default("fade")
+  contentHash     String
+  updatedAt       DateTime @updatedAt
+
+  website Website @relation(fields: [websiteId], references: [id], onDelete: Cascade)
+}
+
+model MenuCategoryRecord {
+  id           String   @id @default(cuid())
+  tenantId     String
+  websiteId    String
+  externalId   String
+  slug         String
+  name         String
+  description  String   @default("")
+  order        Int      @default(0)
+  visible      Boolean  @default(true)
+  imageAssetId String?
+  contentHash  String
+  updatedAt    DateTime @updatedAt
+
+  website Website          @relation(fields: [websiteId], references: [id], onDelete: Cascade)
+  items   MenuItemRecord[]
+
+  @@unique([websiteId, externalId])
+  @@index([tenantId, websiteId, slug])
+}
+
+model MenuItemRecord {
+  id           String   @id @default(cuid())
+  tenantId     String
+  websiteId    String
+  categoryId   String
+  externalId   String
+  slug         String
+  name         String
+  description  String   @default("")
+  price        Float    @default(0)
+  currency     String   @default("AZN")
+  available    Boolean  @default(true)
+  order        Int      @default(0)
+  imageAssetId String?
+  tagsJson     String   @default("[]")
+  contentHash  String
+  updatedAt    DateTime @updatedAt
+
+  website  Website            @relation(fields: [websiteId], references: [id], onDelete: Cascade)
+  category MenuCategoryRecord @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@unique([websiteId, externalId])
+  @@index([tenantId, websiteId, slug])
+}
+
+model SiteSettingsRecord {
+  id               String   @id @default(cuid())
+  tenantId         String
+  websiteId        String   @unique
+  businessJson     String
+  seoJson          String
+  workingHoursJson String
+  contentHash      String
+  updatedAt        DateTime @updatedAt
+
+  website Website @relation(fields: [websiteId], references: [id], onDelete: Cascade)
+}
+
+model SiteIntegrationRecord {
+  id              String   @id @default(cuid())
+  tenantId        String
+  websiteId       String   @unique
+  whatsappJson    String
+  socialLinksJson String
+  linksJson       String
+  contentHash     String
+  updatedAt       DateTime @updatedAt
+
+  website Website @relation(fields: [websiteId], references: [id], onDelete: Cascade)
+}
+
+model AssetRecord {
+  id          String   @id @default(cuid())
+  tenantId    String
+  websiteId   String
+  externalId  String
+  originalUrl String   @default("")
+  storagePath String
+  mimeType    String
+  ext         String
+  sizeBytes   Int
+  sha256      String
+  createdAt   DateTime @default(now())
+
+  organization Organization @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, websiteId, externalId])
+  @@index([tenantId, sha256])
+}
+
+model ImportAnalysisSession {
+  id                    String   @id @default(cuid())
+  tenantId              String
+  websiteId             String
+  packageHash           String
+  fileName              String
+  manifestJson          String
+  normalizedPackageJson String
+  stagingDir            String   @default("")
+  signatureStatus       String
+  warningsJson          String   @default("[]")
+  conflictsJson         String   @default("[]")
+  expiresAt             DateTime
+  createdAt             DateTime @default(now())
+
+  @@index([tenantId, websiteId])
+}
+
+model ImportBackup {
+  id           String    @id @default(cuid())
+  tenantId     String
+  websiteId    String
+  packageHash  String
+  packageName  String
+  sectionsJson String
+  snapshotJson String
+  status       String    @default("ACTIVE")
+  expiresAt    DateTime
+  createdBy    String
+  createdAt    DateTime  @default(now())
+  restoredAt   DateTime?
+
+  organization Organization @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, websiteId, status])
+}
+
+model ImportJob {
+  id           String   @id @default(cuid())
+  tenantId     String
+  websiteId    String
+  analysisId   String
+  status       String   @default("QUEUED")
+  progress     Int      @default(0)
+  currentStep  String   @default("queued")
+  strategy     String   @default("merge")
+  clearMissing Boolean  @default(false)
+  backupId     String?
+  resultJson   String   @default("{}")
+  errorMessage String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  organization Organization @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, websiteId])
+}
+
+model ExportSchedule {
+  id             String    @id @default(cuid())
+  tenantId       String
+  websiteId      String    @unique
+  enabled        Boolean   @default(false)
+  cadence        String    @default("WEEKLY")
+  dayOfWeek      Int       @default(0)
+  runHour        Int       @default(3)
+  timezone       String    @default("Asia/Baku")
+  retentionCount Int       @default(8)
+  sectionsJson   String    @default("[]")
+  scope          String    @default("full")
+  signPackage    Boolean   @default(true)
+  nextRunAt      DateTime?
+  lastRunAt      DateTime?
+  lastStatus     String    @default("IDLE")
+  lastError      String?
+  updatedAt      DateTime  @updatedAt
+
+  website Website @relation(fields: [websiteId], references: [id], onDelete: Cascade)
+}
+
+model ScheduledBackup {
+  id           String    @id @default(cuid())
+  tenantId     String
+  websiteId    String
+  fileName     String
+  storagePath  String
+  sizeBytes    Int
+  packageHash  String
+  scope        String
+  sectionsJson String
+  signed       Boolean   @default(true)
+  trigger      String    @default("SCHEDULED")
+  status       String    @default("COMPLETED")
+  createdBy    String
+  createdAt    DateTime  @default(now())
+  restoredAt   DateTime?
+
+  website Website @relation(fields: [websiteId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, websiteId, createdAt])
+}
+
+model SitePublishRecord {
+  id            String   @id @default(cuid())
+  tenantId      String
+  websiteId     String
+  versionNumber Int
+  status        String   @default("PUBLISHED")
+  blocksHash    String
+  blocksJson    String
+  publishedHtml String
+  publishedBy   String
+  publishedAt   DateTime @default(now())
+
+  website Website @relation(fields: [websiteId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, websiteId, publishedAt])
+}
+
+model BackupLog {
+  id           String    @id @default(cuid())
+  tenantId     String
+  websiteId    String
+  scheduleCron String    @default("0 3 * * 0")
+  fileName     String
+  storagePath  String
+  sizeBytes    Int       @default(0)
+  packageHash  String    @default("")
+  status       String    @default("SUCCESS")
+  trigger      String    @default("WEEKLY_SUNDAY_03")
+  errorMessage String?
+  startedAt    DateTime  @default(now())
+  completedAt  DateTime?
+  createdAt    DateTime  @default(now())
+
+  @@index([tenantId, websiteId, createdAt])
+  @@index([status, createdAt])
+}
+
+model PackageAuditLog {
+  id           String   @id @default(cuid())
+  tenantId     String
+  websiteId    String
+  actorName    String
+  actorRole    String
+  action       String
+  packageHash  String   @default("")
+  sectionsJson String   @default("[]")
+  result       String
+  details      String   @default("")
+  createdAt    DateTime @default(now())
+
+  @@index([tenantId, createdAt])
+}
+
+model SiteModuleRecord {
+  id             String   @id @default(cuid())
+  tenantId       String
+  websiteId      String
+  externalId     String
+  title          String
+  subtitle       String   @default("")
+  category       String   @default("Görünüş")
+  status         String   @default("active")
+  notes          String   @default("")
+  inputMode      String   @default("editor")
+  htmlCode       String?
+  cssCode        String?
+  jsCode         String?
+  tsCode         String?
+  compiledJs     String?
+  entryPath      String?
+  zipFilesJson   String?
+  currentVersion Int      @default(1)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  website  Website             @relation(fields: [websiteId], references: [id], onDelete: Cascade)
+  versions SiteModuleVersion[]
+
+  @@unique([websiteId, externalId])
+  @@index([tenantId, websiteId])
+}
+
+model SiteModuleVersion {
+  id            String   @id @default(cuid())
+  moduleId      String
+  tenantId      String
+  websiteId     String
+  versionNumber Int
+  inputMode     String
+  htmlCode      String?
+  cssCode       String?
+  jsCode        String?
+  tsCode        String?
+  compiledJs    String?
+  entryPath     String?
+  zipFilesJson  String?
+  commitNote    String   @default("")
+  createdBy     String
+  createdAt     DateTime @default(now())
+
+  module SiteModuleRecord @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+
+  @@index([moduleId, versionNumber])
+  @@index([tenantId, websiteId])
+}
+
+model MediaLibraryItem {
+  id         String   @id @default(cuid())
+  tenantId   String
+  websiteId  String
+  externalId String
+  title      String
+  subtitle   String   @default("")
+  category   String   @default("Banner")
+  status     String   @default("active")
+  sourceType String   @default("upload")
+  url        String   @default("")
+  assetId    String?
+  fileName   String?
+  mimeType   String?
+  sizeBytes  Int?
+  notes      String   @default("")
+  createdBy  String   @default("Sistem")
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  website Website @relation(fields: [websiteId], references: [id], onDelete: Cascade)
+
+  @@unique([websiteId, externalId])
+  @@index([tenantId, websiteId])
+}
+
+model PlatformIntegrationSetting {
+  id              String    @id @default(cuid())
+  group           String
+  providerKey     String    @unique
+  enabled         Boolean   @default(false)
+  configJson      String    @default("{}")
+  encryptedSecret String?
+  secretHint      String?
+  lastTestStatus  String?   @default("UNTESTED")
+  lastTestMessage String?
+  lastTestedAt    DateTime?
+  updatedBy       String    @default("Sistem")
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@index([group])
+}

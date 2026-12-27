@@ -1,0 +1,147 @@
+import { Suspense, lazy } from 'react';
+import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
+import {
+  isModuleAvailableForCategory,
+  moduleRegistry,
+  type ModuleManifest,
+} from '../lib/module-registry';
+import { useAuthStore } from '../lib/store/useAuthStore';
+import { usePermission } from '../lib/rbac/usePermission';
+import { AppLayout } from './layouts/AppLayout';
+import { ForbiddenPage } from '../components/shared/ForbiddenPage';
+import { NotFoundPage } from '../components/shared/NotFoundPage';
+import { UpgradePlanView } from '../components/shared/UpgradePlanView';
+import { Button, GlassCard, Skeleton } from '../components/ui';
+
+const LoginPage = lazy(() => import('../modules/auth/pages/LoginPage'));
+const RegisterPage = lazy(() => import('../modules/auth/pages/RegisterPage'));
+const ForgotPasswordPage = lazy(() => import('../modules/auth/pages/ForgotPasswordPage'));
+
+function PageLoader() {
+  return (
+    <div className="flex flex-col gap-5 py-4">
+      <Skeleton className="h-9 w-64" />
+      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+        <Skeleton className="h-28 rounded-3xl" />
+        <Skeleton className="h-28 rounded-3xl" />
+        <Skeleton className="h-28 rounded-3xl" />
+        <Skeleton className="h-28 rounded-3xl" />
+      </div>
+      <Skeleton className="h-72 rounded-3xl" />
+    </div>
+  );
+}
+
+function ModuleGuard({ manifest }: { manifest: ModuleManifest }) {
+  const { t } = useTranslation();
+  const { can, hasPlan } = usePermission();
+  const activeOrg = useAuthStore((s) => s.getActiveOrganization());
+  const activeWebsite = useAuthStore((s) => s.getActiveWebsite());
+  const effectiveCategoryId = activeWebsite?.categoryId || activeOrg.categoryId;
+  const effectiveSubCategoryId =
+    activeWebsite?.subCategoryId || activeOrg.subCategoryId;
+
+  if (!can(manifest.permissions)) {
+    return <ForbiddenPage />;
+  }
+
+  if (
+    !isModuleAvailableForCategory(
+      manifest,
+      effectiveCategoryId,
+      effectiveSubCategoryId
+    )
+  ) {
+    return (
+      <GlassCard className="max-w-xl mx-auto my-8 text-center flex flex-col items-center gap-4">
+        <h1 className="text-xl font-bold text-[var(--wo-text-primary)]">
+          Bu modul aktiv kateqoriya üçün əlçatan deyil
+        </h1>
+        <p className="text-sm text-[var(--wo-text-muted)] leading-relaxed">
+          &ldquo;{t(manifest.labelKey)}&rdquo; bölməsi yalnız Restoran və Kafe, Otel,
+          Qida Çatdırılması, Şirniyyat, Katering və əlaqəli qida/qonaqpərvərlik
+          kateqoriyalarında aktiv olur.
+        </p>
+        <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
+          <Link to="/erp/organizations">
+            <Button variant="secondary">Müəssisələr və Kateqoriyalar</Button>
+          </Link>
+          <Link to="/">
+            <Button>Ana Səhifəyə qayıt</Button>
+          </Link>
+        </div>
+      </GlassCard>
+    );
+  }
+
+  if (manifest.planRequired && !hasPlan(manifest.planRequired)) {
+    return (
+      <UpgradePlanView
+        moduleName={t(manifest.labelKey)}
+        requiredPlan={manifest.planRequired}
+      />
+    );
+  }
+
+  const ModuleComponent = manifest.component;
+  return (
+    <Suspense fallback={<PageLoader />}>
+      <ModuleComponent />
+    </Suspense>
+  );
+}
+
+function ProtectedShell() {
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
+  if (!isAuthenticated) {
+    return <Navigate to="/login" replace />;
+  }
+  return <AppLayout />;
+}
+
+export function AppRouter() {
+  return (
+    <BrowserRouter>
+      <Routes>
+        <Route
+          path="/login"
+          element={
+            <Suspense fallback={<PageLoader />}>
+              <LoginPage />
+            </Suspense>
+          }
+        />
+        <Route
+          path="/register"
+          element={
+            <Suspense fallback={<PageLoader />}>
+              <RegisterPage />
+            </Suspense>
+          }
+        />
+        <Route
+          path="/forgot-password"
+          element={
+            <Suspense fallback={<PageLoader />}>
+              <ForgotPasswordPage />
+            </Suspense>
+          }
+        />
+
+        {/* Routes Auto-Generated from Single Module Registry */}
+        <Route element={<ProtectedShell />}>
+          {moduleRegistry.map((manifest) => (
+            <Route
+              key={manifest.id}
+              path={manifest.route === '/' ? '/' : `${manifest.route}/*`}
+              element={<ModuleGuard manifest={manifest} />}
+            />
+          ))}
+          <Route path="/403" element={<ForbiddenPage />} />
+          <Route path="*" element={<NotFoundPage />} />
+        </Route>
+      </Routes>
+    </BrowserRouter>
+  );
+}

@@ -1,0 +1,86 @@
+{
+  "modules": {
+    "import-export": {
+      "title": "Theme & Content (.weblive)",
+      "desc": "Signed .weblive ZIP export/import for themes, blocks, menu, and settings"
+    }
+  },
+  "pkg": {
+    "pageTitle": "Theme & Content Import / Export System",
+    "pageSubtitle": ".weblive & .sitex ZIP packages · Ed25519 signatures · 3-step wizard · 30-day Rollback",
+    "tabs": {
+      "export": "Export (.weblive)",
+      "import": "Import Wizard",
+      "versions": "Versions & Backups"
+    },
+    "export": {
+      "scopeTitle": "Package Scope",
+      "themeOnly": "Theme Only (Appearance)",
+      "themeOnlyDesc": "Design tokens, colors, typography, and splash config",
+      "fullBackup": "Full Backup",
+      "fullBackupDesc": "Theme + blocks + menu + WhatsApp + SEO + bundled media assets",
+      "sectionsTitle": "Included Sections",
+      "signLabel": "Sign with Ed25519 Key",
+      "signHint": "Signs manifest checksums for marketplace and verified transfers",
+      "estimatedSize": "Estimated package size",
+      "assetsCount": "Media assets",
+      "downloadBtn": "Export .weblive Package",
+      "exporting": "Building package...",
+      "scheduleTitle": "Weekly Auto-Backup Schedule",
+      "scheduleDesc": "Automatically archives a signed .weblive snapshot every week",
+      "scheduleSaved": "Weekly backup schedule updated",
+      "scheduleDay": "Day of week",
+      "scheduleHour": "Hour (Baku)",
+      "scheduleRetention": "Retention limit",
+      "scheduleSaveBtn": "Save Schedule",
+      "scheduleRunNow": "Create Backup Now",
+      "scheduleRunning": "Creating archive...",
+      "scheduleRunSuccess": "Backup archive created successfully",
+      "scheduleNextRun": "Next scheduled backup",
+      "scheduleLastRun": "Last backup run",
+      "scheduleRecentTitle": "Recent Weekly Archives"
+    },
+    "import": {
+      "stepAnalyze": "1. Analyze",
+      "stepPreview": "2. Preview / Diff",
+      "stepApply": "3. Apply & Report",
+      "uploadHint": ".weblive, .sitex, or legacy v1.0 .json file (max 25MB)",
+      "analyzeBtn": "Verify & Analyze Package",
+      "analyzing": "Running security & schema checks...",
+      "signatureValid": "Ed25519 Signature Verified",
+      "signatureUnsigned": "Unsigned Personal Backup (Warning)",
+      "signatureInvalid": "Invalid Signature",
+      "conflictStrategy": "Conflict Strategy",
+      "strategyMerge": "Merge",
+      "strategyOverwrite": "Overwrite",
+      "strategySkip": "Skip Existing",
+      "strategyRename": "Rename (append -2)",
+      "clearMissing": "Clear existing items missing from package (destructive)",
+      "confirmOrgLabel": "Type organization name to confirm",
+      "sandboxTitle": "Live Theme Preview (Sandbox Iframe)",
+      "applyBtn": "Apply Package",
+      "rollbackBtn": "Rollback",
+      "downloadReport": "Download Import Report (.json)",
+      "resetWizard": "Upload Another Package"
+    },
+    "sections": {
+      "theme": "Theme Tokens",
+      "pages": "Page Blocks",
+      "splash": "Splash Config",
+      "menu": "Menu & Products",
+      "settings": "Business & SEO Settings",
+      "integrations": "WhatsApp & Social Links"
+    },
+    "versions": {
+      "themeHistory": "Theme Version History (Single Source of Truth)",
+      "restoreVersion": "Rollback to version",
+      "backupsTitle": "30-Day Import Snapshots",
+      "weeklyArchivesTitle": "Weekly Auto-Backup Archives (.weblive)",
+      "restoreBackup": "Rollback",
+      "restoreArchive": "Restore",
+      "downloadArchive": "Download",
+      "deleteArchive": "Delete",
+      "auditTitle": "Package Audit Log"
+    }
+  }
+}

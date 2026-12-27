@@ -1,0 +1,86 @@
+{
+  "modules": {
+    "import-export": {
+      "title": "Tema & Məzmun (.weblive)",
+      "desc": "Şifrələnmiş/imzalı .weblive paketi ilə tema, blok, menyu və ayarların ixrac/idxalı"
+    }
+  },
+  "pkg": {
+    "pageTitle": "Tema & Məzmun İxrac / İdxal Sistemi",
+    "pageSubtitle": ".weblive və .sitex ZIP paketləri · Ed25519 rəqəmsal imza · 3 mərhələli idxal sehrbazı · 30 günlük Geri Al",
+    "tabs": {
+      "export": "İxrac (.weblive)",
+      "import": "İdxal Sehrbazı",
+      "versions": "Versiyalar və Ehtiyatlar"
+    },
+    "export": {
+      "scopeTitle": "Paket Əhatə Dairəsi",
+      "themeOnly": "Yalnız Tema (Görünüş)",
+      "themeOnlyDesc": "Dizayn tokenləri, rənglər, şriftlər və splash ekranı",
+      "fullBackup": "Tam Ehtiyat Nüsxəsi",
+      "fullBackupDesc": "Tema + bloklar + menyu + WhatsApp + SEO + media faylları",
+      "sectionsTitle": "Daxil Ediləcək Bölmələr",
+      "signLabel": "Ed25519 Rəqəmsal İmza əlavə et",
+      "signHint": "Marketplace və yoxlanılmış köçürmələr üçün paket imzalanır",
+      "estimatedSize": "Təxmini paket ölçüsü",
+      "assetsCount": "Media faylları",
+      "downloadBtn": ".weblive Paketini İxrac Et",
+      "exporting": "Paket hazırlanır...",
+      "scheduleTitle": "Həftəlik Avtomatik Ehtiyat Nüsxə",
+      "scheduleDesc": "Hər həftə seçilmiş gün və saatda avtomatik .weblive arxivi yaradılır",
+      "scheduleSaved": "Həftəlik ehtiyat nüsxə qrafiki yeniləndi",
+      "scheduleDay": "Həftənin günü",
+      "scheduleHour": "Saat (Bakı)",
+      "scheduleRetention": "Saxlama limiti",
+      "scheduleSaveBtn": "Planı Yadda Saxla",
+      "scheduleRunNow": "İndi Arxiv Yarat",
+      "scheduleRunning": "Arxiv yaradılır...",
+      "scheduleRunSuccess": "Ehtiyat nüsxə arxivi uğurla yaradıldı",
+      "scheduleNextRun": "Növbəti avtomatik nüsxə",
+      "scheduleLastRun": "Son arxiv tarixi",
+      "scheduleRecentTitle": "Son Həftəlik Arxivlər"
+    },
+    "import": {
+      "stepAnalyze": "1. Analiz",
+      "stepPreview": "2. Önizləmə / Diff",
+      "stepApply": "3. Tətbiq və Nəticə",
+      "uploadHint": ".weblive, .sitex və ya legacy v1.0 .json faylı (maks. 25MB)",
+      "analyzeBtn": "Paketi Yoxla və Analiz Et",
+      "analyzing": "Təhlükəsizlik və şema yoxlanılır...",
+      "signatureValid": "Ed25519 İmza Təsdiqləndi",
+      "signatureUnsigned": "İmzasız Şəxsi Yedək (Xəbərdarlıq)",
+      "signatureInvalid": "Etibarsız İmza",
+      "conflictStrategy": "Çakışma Strategiyası",
+      "strategyMerge": "Birləşdir (Merge)",
+      "strategyOverwrite": "Üstünə Yaz (Overwrite)",
+      "strategySkip": "Mövcudları Keç (Skip)",
+      "strategyRename": "Adlandır (-2 əlavə et)",
+      "clearMissing": "Mənbədə olmayan mövcud məlumatları təmizlə (dağıdıcı)",
+      "confirmOrgLabel": "Təsdiq üçün təşkilatın adını daxil edin",
+      "sandboxTitle": "Canlı Tema Önizləməsi (Sandbox Iframe)",
+      "applyBtn": "İdxalı Başlat",
+      "rollbackBtn": "Geri Al (Rollback)",
+      "downloadReport": "İdxal Hesabatını Yüklə (.json)",
+      "resetWizard": "Yeni Paket Yüklə"
+    },
+    "sections": {
+      "theme": "Tema Tokenləri",
+      "pages": "Səhifə Blokları",
+      "splash": "Splash Ekranı",
+      "menu": "Menyu və Məhsullar",
+      "settings": "İşletmə və SEO Ayarları",
+      "integrations": "WhatsApp və Sosial Keçidlər"
+    },
+    "versions": {
+      "themeHistory": "Tema Versiya Tarixçəsi (Single Source of Truth)",
+      "restoreVersion": "Bu versiyaya qayıt",
+      "backupsTitle": "30 Günlük Avtomatik İdxal Ehtiyatları",
+      "weeklyArchivesTitle": "Həftəlik Avtomatik Ehtiyat Arxivləri (.weblive)",
+      "restoreBackup": "Geri Al",
+      "restoreArchive": "Bərpa Et",
+      "downloadArchive": "Yüklə",
+      "deleteArchive": "Sil",
+      "auditTitle": "Əməliyyat Audit Jurnalı"
+    }
+  }
+}

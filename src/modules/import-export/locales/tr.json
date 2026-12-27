@@ -1,0 +1,86 @@
+{
+  "modules": {
+    "import-export": {
+      "title": "Tema & İçerik (.weblive)",
+      "desc": "İmzalı .weblive paketi ile tema, bloklar, menü ve ayarların içe/dışa aktarımı"
+    }
+  },
+  "pkg": {
+    "pageTitle": "Tema & İçerik İçe / Dışa Aktarım Sistemi",
+    "pageSubtitle": ".weblive ve .sitex ZIP paketleri · Ed25519 dijital imza · 3 aşamalı sihirbaz · 30 günlük Geri Al",
+    "tabs": {
+      "export": "Dışa Aktar (.weblive)",
+      "import": "İçe Aktarım Sihirbazı",
+      "versions": "Versiyonlar & Yedekler"
+    },
+    "export": {
+      "scopeTitle": "Paket Kapsamı",
+      "themeOnly": "Sadece Tema (Görünüm)",
+      "themeOnlyDesc": "Design token'lar, renkler, tipografi ve splash yapılandırması",
+      "fullBackup": "Tam Yedek",
+      "fullBackupDesc": "Tema + bloklar + menü + WhatsApp + SEO + medya dosyaları",
+      "sectionsTitle": "Dahil Edilecek Bölümler",
+      "signLabel": "Ed25519 Dijital İmza ekle",
+      "signHint": "Marketplace temaları ve güvenli taşıma için manifest imzalanır",
+      "estimatedSize": "Tahmini paket boyutu",
+      "assetsCount": "Medya dosyaları",
+      "downloadBtn": ".weblive Paketini İndir",
+      "exporting": "Paket hazırlanıyor...",
+      "scheduleTitle": "Haftalık Otomatik Yedekleme",
+      "scheduleDesc": "Her hafta seçilen gün ve saatte otomatik .weblive arşivi oluşturulur",
+      "scheduleSaved": "Haftalık yedekleme zamanlayıcısı güncellendi",
+      "scheduleDay": "Haftanın günü",
+      "scheduleHour": "Saat (Bakü)",
+      "scheduleRetention": "Saklama limiti",
+      "scheduleSaveBtn": "Planı Kaydet",
+      "scheduleRunNow": "Şimdi Arşiv Oluştur",
+      "scheduleRunning": "Arşiv oluşturuluyor...",
+      "scheduleRunSuccess": "Yedekleme arşivi başarıyla oluşturuldu",
+      "scheduleNextRun": "Sonraki otomatik yedekleme",
+      "scheduleLastRun": "Son arşiv tarihi",
+      "scheduleRecentTitle": "Son Haftalık Arşivler"
+    },
+    "import": {
+      "stepAnalyze": "1. Analiz",
+      "stepPreview": "2. Önizleme / Diff",
+      "stepApply": "3. Uygulama & Sonuç",
+      "uploadHint": ".weblive, .sitex veya legacy v1.0 .json dosyası (maks. 25MB)",
+      "analyzeBtn": "Paketi Doğrula ve Analiz Et",
+      "analyzing": "Güvenlik ve şema doğrulanıyor...",
+      "signatureValid": "Ed25519 İmza Doğrulandı",
+      "signatureUnsigned": "İmzasız Kişisel Yedek (Uyarı)",
+      "signatureInvalid": "Geçersiz İmza",
+      "conflictStrategy": "Çakışma Stratejisi",
+      "strategyMerge": "Birleştir (Merge)",
+      "strategyOverwrite": "Üzerine Yaz (Overwrite)",
+      "strategySkip": "Mevcutları Atla (Skip)",
+      "strategyRename": "Yeniden Adlandır (-2 ekle)",
+      "clearMissing": "Kaynakta olmayan mevcut veriyi temizle (yıkıcı)",
+      "confirmOrgLabel": "Onay için organizasyon adını yazın",
+      "sandboxTitle": "Canlı Tema Önizlemesi (Sandbox Iframe)",
+      "applyBtn": "İçe Aktarımı Başlat",
+      "rollbackBtn": "Geri Al (Rollback)",
+      "downloadReport": "İçe Aktarım Raporunu İndir (.json)",
+      "resetWizard": "Yeni Paket Yükle"
+    },
+    "sections": {
+      "theme": "Tema Token'ları",
+      "pages": "Sayfa Blokları",
+      "splash": "Splash Ekranı",
+      "menu": "Menü & Ürünler",
+      "settings": "İşletme & SEO Ayarları",
+      "integrations": "WhatsApp & Sosyal Bağlantılar"
+    },
+    "versions": {
+      "themeHistory": "Tema Versiyon Geçmişi (Single Source of Truth)",
+      "restoreVersion": "Bu versiyona dön",
+      "backupsTitle": "30 Günlük Otomatik İçe Aktarım Yedekleri",
+      "weeklyArchivesTitle": "Haftalık Otomatik Yedek Arşivleri (.weblive)",
+      "restoreBackup": "Geri Al",
+      "restoreArchive": "Geri Yükle",
+      "downloadArchive": "İndir",
+      "deleteArchive": "Sil",
+      "auditTitle": "İşlem Denetim Günlüğü"
+    }
+  }
+}
