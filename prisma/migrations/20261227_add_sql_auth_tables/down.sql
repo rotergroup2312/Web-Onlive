@@ -1,0 +1,2 @@
+DROP TABLE IF EXISTS "AuthSession";
+DROP TABLE IF EXISTS "UserAccount";

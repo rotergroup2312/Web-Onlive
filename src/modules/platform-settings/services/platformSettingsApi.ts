@@ -16,7 +16,7 @@ function buildContextHeaders(): Record<string, string> {
   const state = useAuthStore.getState();
   const org = state.getActiveOrganization();
   const site = state.getActiveWebsite();
-  return {
+  const headers: Record<string, string> = {
     'X-Requested-With': 'XMLHttpRequest',
     'X-Tenant-Id': org.id,
     'X-Website-Id': site.id || `${org.id}-default-site`,
@@ -25,6 +25,10 @@ function buildContextHeaders(): Record<string, string> {
     'X-Tenant-Name': encodeHeaderSafe(org.name),
     'X-Website-Name': encodeHeaderSafe(site.name),
   };
+  if (state.sessionToken) {
+    headers['Authorization'] = `Bearer ${state.sessionToken}`;
+  }
+  return headers;
 }
 
 async function parseApiJson<T>(res: Response): Promise<T> {

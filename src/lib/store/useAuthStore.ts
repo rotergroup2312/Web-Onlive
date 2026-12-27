@@ -237,11 +237,27 @@ const DEFAULT_USER: AuthUser = {
 
 interface AuthTenantState {
   isAuthenticated: boolean;
+  sessionToken: string | null;
+  authDatabaseDriver: 'mysql' | 'sqlite';
   user: AuthUser;
   organizations: OrganizationTenant[];
   activeOrganizationId: string;
   activeWebsiteId: string;
   featureFlags: Record<string, boolean>;
+  setAuthSession: (payload: {
+    token: string;
+    user: {
+      id: string;
+      fullName: string;
+      email: string;
+      role: Role;
+      title: string;
+      organizationId: string;
+      organizationName: string;
+      websiteId: string;
+    };
+    databaseDriver?: 'mysql' | 'sqlite';
+  }) => void;
   login: (email: string, fullName?: string) => void;
   register: (payload: { fullName: string; email: string; companyName: string }) => void;
   logout: () => void;
@@ -278,12 +294,87 @@ interface AuthTenantState {
 const initialTenants = loadPersistedTenants();
 
 export const useAuthStore = create<AuthTenantState>((set, get) => ({
-  isAuthenticated: true,
+  isAuthenticated: false,
+  sessionToken: null,
+  authDatabaseDriver: 'sqlite',
   user: DEFAULT_USER,
   organizations: initialTenants.organizations,
   activeOrganizationId: initialTenants.activeOrganizationId,
   activeWebsiteId: initialTenants.activeWebsiteId,
   featureFlags: {},
+
+  setAuthSession: ({ token, user: authUser, databaseDriver }) =>
+    set((state) => {
+      let organizations = state.organizations;
+      let activeOrganizationId = state.activeOrganizationId;
+      let activeWebsiteId = state.activeWebsiteId;
+
+      if (authUser.organizationId) {
+        const existingOrg = organizations.find(
+          (o) => o.id === authUser.organizationId
+        );
+        if (existingOrg) {
+          activeOrganizationId = existingOrg.id;
+          activeWebsiteId =
+            existingOrg.websites.find((w) => w.id === authUser.websiteId)?.id ??
+            existingOrg.websites[0]?.id ??
+            activeWebsiteId;
+        } else {
+          const { name: siteName, domain: siteDomain } = normalizeDomainSlug(
+            authUser.organizationName || 'webonlive'
+          );
+          const createdSiteId = authUser.websiteId || `site-${Date.now()}`;
+          const newOrg: OrganizationTenant = {
+            id: authUser.organizationId,
+            name: authUser.organizationName || 'Yeni Təşkilat',
+            industry: getCategoryLabel(DEFAULT_CATEGORY_ID, DEFAULT_SUBCATEGORY_ID),
+            categoryId: DEFAULT_CATEGORY_ID,
+            subCategoryId: DEFAULT_SUBCATEGORY_ID,
+            plan: authUser.role === 'SuperAdmin' ? 'pro' : 'starter',
+            city: 'Bakı',
+            createdAt: new Date().toISOString(),
+            websites: [
+              {
+                id: createdSiteId,
+                organizationId: authUser.organizationId,
+                name: siteName,
+                domain: siteDomain,
+                themeId: 'modern',
+                status: 'draft',
+                categoryId: DEFAULT_CATEGORY_ID,
+                subCategoryId: DEFAULT_SUBCATEGORY_ID,
+                createdAt: new Date().toISOString(),
+              },
+            ],
+          };
+          organizations = [newOrg, ...organizations];
+          activeOrganizationId = newOrg.id;
+          activeWebsiteId = createdSiteId;
+          savePersistedTenants({
+            organizations,
+            activeOrganizationId,
+            activeWebsiteId,
+          });
+        }
+      }
+
+      return {
+        isAuthenticated: true,
+        sessionToken: token,
+        authDatabaseDriver: databaseDriver ?? state.authDatabaseDriver,
+        user: {
+          id: authUser.id,
+          fullName: authUser.fullName,
+          email: authUser.email,
+          title: authUser.title,
+          role: authUser.role,
+          customPermissions: [],
+        },
+        organizations,
+        activeOrganizationId,
+        activeWebsiteId,
+      };
+    }),
 
   login: (email, fullName) =>
     set((state) => ({
@@ -345,7 +436,7 @@ export const useAuthStore = create<AuthTenantState>((set, get) => ({
     });
   },
 
-  logout: () => set({ isAuthenticated: false }),
+  logout: () => set({ isAuthenticated: false, sessionToken: null }),
 
   setRole: (role) =>
     set((state) => ({

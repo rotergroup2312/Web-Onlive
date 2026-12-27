@@ -442,9 +442,9 @@ let bootPromise: Promise<void> | null = null;
 
 async function ensureSqliteSchemaReady(): Promise<void> {
   const existingTables = await prisma.$queryRawUnsafe<Array<{ name: string }>>(
-    "SELECT name FROM sqlite_master WHERE type='table' AND name IN ('Organization', 'BackupLog', 'PageBlockRecord', 'SitePublishRecord', 'SiteModuleRecord', 'SiteModuleVersion', 'MediaLibraryItem', 'PlatformIntegrationSetting')"
+    "SELECT name FROM sqlite_master WHERE type='table' AND name IN ('Organization', 'BackupLog', 'PageBlockRecord', 'SitePublishRecord', 'SiteModuleRecord', 'SiteModuleVersion', 'MediaLibraryItem', 'PlatformIntegrationSetting', 'UserAccount', 'AuthSession')"
   );
-  if (existingTables.length >= 8) {
+  if (existingTables.length >= 10) {
     return;
   }
 

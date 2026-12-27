@@ -1,18 +1,33 @@
+import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useTranslation } from 'react-i18next';
-import { Infinity as InfinityIcon, User, Building2, Mail, Lock } from 'lucide-react';
+import {
+  AlertCircle,
+  Building2,
+  Eye,
+  EyeOff,
+  Lock,
+  Mail,
+  ShieldCheck,
+  User,
+} from 'lucide-react';
 import { useAuthStore } from '../../../lib/store/useAuthStore';
-import { Button, GlassCard, Input, toast } from '../../../components/ui';
+import { Button, Input, toast } from '../../../components/ui';
+import { AuthCardShell } from '../components/AuthCardShell';
+import {
+  fetchAuthStatus,
+  registerApi,
+  type AuthStatusResponse,
+} from '../services/authApi';
 
 const registerSchema = z
   .object({
-    fullName: z.string().min(3, 'Ad və soyad ən azı 3 simvol olmalıdır'),
-    companyName: z.string().min(2, 'Şirkət adı ən azı 2 simvol olmalıdır'),
-    email: z.string().email('Düzgün e-poçt ünvanı daxil edin'),
-    password: z.string().min(6, 'Şifrə ən azı 6 simvol olmalıdır'),
+    fullName: z.string().trim().min(3, 'Ad və soyad ən azı 3 simvol olmalıdır'),
+    companyName: z.string().trim().min(2, 'Şirkət adı ən azı 2 simvol olmalıdır'),
+    email: z.string().trim().email('Düzgün e-poçt ünvanı daxil edin'),
+    password: z.string().min(8, 'Şifrə ən azı 8 simvol olmalıdır'),
     confirmPassword: z.string(),
   })
   .refine((d) => d.password === d.confirmPassword, {
@@ -23,9 +38,26 @@ const registerSchema = z
 type RegisterForm = z.infer<typeof registerSchema>;
 
 export default function RegisterPage() {
-  const { t } = useTranslation();
   const navigate = useNavigate();
-  const registerTenant = useAuthStore((s) => s.register);
+  const setAuthSession = useAuthStore((s) => s.setAuthSession);
+
+  const [status, setStatus] = useState<AuthStatusResponse | null>(null);
+  const [serverError, setServerError] = useState<string | null>(null);
+  const [showPassword, setShowPassword] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    fetchAuthStatus()
+      .then((data) => {
+        if (active) setStatus(data);
+      })
+      .catch(() => {
+        // Non-fatal
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const {
     register,
@@ -35,85 +67,128 @@ export default function RegisterPage() {
     resolver: zodResolver(registerSchema),
   });
 
-  const onSubmit = (data: RegisterForm) => {
-    registerTenant({
-      fullName: data.fullName,
-      email: data.email,
-      companyName: data.companyName,
-    });
-    toast('Biznes hesabınız uğurla yaradıldı', 'success');
-    navigate('/');
+  const onSubmit = async (data: RegisterForm) => {
+    setServerError(null);
+    try {
+      const session = await registerApi({
+        fullName: data.fullName,
+        companyName: data.companyName,
+        email: data.email,
+        password: data.password,
+      });
+      setAuthSession({
+        token: session.token,
+        user: session.user,
+        databaseDriver: session.databaseDriver,
+      });
+      toast(
+        'Biznes hesabınız yaradıldı',
+        'success',
+        `${session.user.fullName} · Rol: ${session.user.role}`
+      );
+      navigate('/');
+    } catch (err) {
+      const msg =
+        err instanceof Error ? err.message : 'Qeydiyyat zamanı xəta baş verdi.';
+      setServerError(msg);
+    }
   };
 
   return (
-    <div className="min-h-screen relative flex items-center justify-center p-4 bg-[var(--wo-canvas)] overflow-hidden">
-      <div
-        aria-hidden="true"
-        className="fixed -top-24 -left-24 w-[420px] h-[420px] rounded-full blur-[120px] pointer-events-none"
-        style={{ background: 'var(--wo-orb-primary)' }}
-      />
-      <GlassCard variant="strong" padding="lg" className="relative z-10 w-full max-w-md">
-        <div className="flex flex-col items-center text-center mb-6">
-          <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-[#FF4E00] to-[#ff8c42] flex items-center justify-center text-white shadow-[0_8px_24px_rgba(255,78,0,0.4)] mb-3">
-            <InfinityIcon className="w-6 h-6" />
-          </div>
-          <h1 className="text-xl font-bold text-[var(--wo-text-primary)]">
-            {t('auth.registerTitle')}
-          </h1>
-          <p className="text-xs text-[var(--wo-text-muted)] mt-1">
-            {t('auth.registerSubtitle')}
-          </p>
+    <AuthCardShell
+      activeTab="register"
+      title="Yeni hesab yarat"
+      subtitle="Hesabınız birbaşa SQL verilənlər bazasında şifrələnərək saxlanılır"
+    >
+      {status?.needsSetup && (
+        <div className="mb-4 flex items-start gap-2.5 rounded-2xl border border-emerald-500/35 bg-emerald-500/10 px-3.5 py-3 text-xs text-emerald-700 dark:text-emerald-300">
+          <ShieldCheck className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+          <span className="leading-relaxed">
+            Bu ilk hesab olduğu üçün qeydiyyatdan sonra avtomatik{' '}
+            <strong>SuperAdmin</strong> hüquqları veriləcək.
+          </span>
         </div>
+      )}
 
-        <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-3.5" noValidate>
-          <Input
-            label={t('auth.fullNameLabel')}
-            leftIcon={<User className="w-4 h-4" />}
-            error={errors.fullName?.message}
-            placeholder="Məs. Aysel Kərimova"
-            {...register('fullName')}
-          />
-          <Input
-            label={t('auth.companyLabel')}
-            leftIcon={<Building2 className="w-4 h-4" />}
-            error={errors.companyName?.message}
-            placeholder="Məs. Xəzər Ticarət MMC"
-            {...register('companyName')}
-          />
-          <Input
-            label={t('auth.emailLabel')}
-            type="email"
-            leftIcon={<Mail className="w-4 h-4" />}
-            error={errors.email?.message}
-            placeholder="info@sirket.az"
-            {...register('email')}
-          />
-          <Input
-            label={t('auth.passwordLabel')}
-            type="password"
-            leftIcon={<Lock className="w-4 h-4" />}
-            error={errors.password?.message}
-            {...register('password')}
-          />
-          <Input
-            label={t('auth.confirmPasswordLabel')}
-            type="password"
-            leftIcon={<Lock className="w-4 h-4" />}
-            error={errors.confirmPassword?.message}
-            {...register('confirmPassword')}
-          />
-          <Button type="submit" loading={isSubmitting} className="w-full mt-2">
-            {t('auth.registerBtn')}
-          </Button>
-        </form>
+      {serverError && (
+        <div
+          role="alert"
+          className="mb-4 flex items-start gap-2.5 rounded-2xl border border-red-500/35 bg-red-500/10 px-3.5 py-3 text-xs text-red-600 dark:text-red-300"
+        >
+          <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+          <span>{serverError}</span>
+        </div>
+      )}
 
-        <p className="text-center text-xs text-[var(--wo-text-muted)] mt-5">
-          {t('auth.hasAccount')}{' '}
-          <Link to="/login" className="font-semibold text-[#FF4E00] hover:underline">
-            {t('auth.loginBtn')}
-          </Link>
-        </p>
-      </GlassCard>
-    </div>
+      <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-3" noValidate>
+        <Input
+          label="Ad və Soyad"
+          placeholder="Məs. Aysel Kərimova"
+          autoComplete="name"
+          leftIcon={<User className="w-4 h-4" aria-hidden="true" />}
+          error={errors.fullName?.message}
+          {...register('fullName')}
+        />
+        <Input
+          label="Şirkət və ya layihə adı"
+          placeholder="Məs. Xəzər Ticarət MMC"
+          autoComplete="organization"
+          leftIcon={<Building2 className="w-4 h-4" aria-hidden="true" />}
+          error={errors.companyName?.message}
+          {...register('companyName')}
+        />
+        <Input
+          label="E-poçt ünvanı"
+          type="email"
+          placeholder="info@sirket.az"
+          autoComplete="email"
+          leftIcon={<Mail className="w-4 h-4" aria-hidden="true" />}
+          error={errors.email?.message}
+          {...register('email')}
+        />
+        <Input
+          label="Şifrə (ən azı 8 simvol)"
+          type={showPassword ? 'text' : 'password'}
+          placeholder="Güclü şifrə təyin edin"
+          autoComplete="new-password"
+          leftIcon={<Lock className="w-4 h-4" aria-hidden="true" />}
+          rightSlot={
+            <button
+              type="button"
+              onClick={() => setShowPassword((p) => !p)}
+              className="p-1 rounded-lg text-[var(--wo-text-muted)] hover:text-[var(--wo-text-primary)] cursor-pointer transition-colors"
+              aria-label={showPassword ? 'Şifrəni gizlət' : 'Şifrəni göstər'}
+            >
+              {showPassword ? (
+                <EyeOff className="w-4 h-4" aria-hidden="true" />
+              ) : (
+                <Eye className="w-4 h-4" aria-hidden="true" />
+              )}
+            </button>
+          }
+          error={errors.password?.message}
+          {...register('password')}
+        />
+        <Input
+          label="Şifrənin təkrarı"
+          type={showPassword ? 'text' : 'password'}
+          placeholder="Şifrəni təkrar daxil edin"
+          autoComplete="new-password"
+          leftIcon={<Lock className="w-4 h-4" aria-hidden="true" />}
+          error={errors.confirmPassword?.message}
+          {...register('confirmPassword')}
+        />
+        <Button type="submit" loading={isSubmitting} className="w-full mt-1">
+          Hesab yarat
+        </Button>
+      </form>
+
+      <p className="text-center text-xs text-[var(--wo-text-muted)] mt-4">
+        Artıq hesabınız var?{' '}
+        <Link to="/login" className="font-semibold text-[#FF4E00] hover:underline">
+          Daxil ol
+        </Link>
+      </p>
+    </AuthCardShell>
   );
 }

@@ -4,6 +4,7 @@ import { createPageBlocksRouter } from './routes/pageBlocks';
 import { createSiteModulesRouter } from './routes/siteModules';
 import { createMediaLibraryRouter } from './routes/mediaLibrary';
 import { createPlatformSettingsRouter } from './routes/platformSettings';
+import { createAuthRouter } from './routes/auth';
 import { sanitizedErrorHandler } from './security/middleware';
 
 export function createApiApp(): express.Express {
@@ -16,6 +17,7 @@ export function createApiApp(): express.Express {
     res.json({ ok: true, service: 'web-onlive-api' });
   });
 
+  app.use('/api', createAuthRouter());
   app.use('/api', createPackagesRouter());
   app.use('/api', createPageBlocksRouter());
   app.use('/api', createSiteModulesRouter());

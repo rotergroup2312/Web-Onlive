@@ -20,6 +20,7 @@ import { findModuleByPath } from '../../lib/module-registry/helpers';
 import { setAppLanguage } from '../../lib/i18n';
 import type { Role } from '../../lib/rbac/types';
 import { useAuthStore } from '../../lib/store/useAuthStore';
+import { logoutApi } from '../../modules/auth/services/authApi';
 import { useTheme } from '../../lib/theme/useTheme';
 import { getInitials } from '../../lib/utils/format';
 import { cn } from '../../lib/utils/cn';
@@ -82,6 +83,7 @@ export function Topbar({
   const setActiveTenant = useAuthStore((s) => s.setActiveTenant);
   const setRole = useAuthStore((s) => s.setRole);
   const logout = useAuthStore((s) => s.logout);
+  const sessionToken = useAuthStore((s) => s.sessionToken);
 
   const [notifications, setNotifications] = useState<NotificationItem[]>(INITIAL_NOTIFICATIONS);
   const [orgModalOpen, setOrgModalOpen] = useState(false);
@@ -493,6 +495,7 @@ export function Topbar({
                 type="button"
                 onClick={() => {
                   close();
+                  void logoutApi(sessionToken);
                   logout();
                   navigate('/login');
                 }}
