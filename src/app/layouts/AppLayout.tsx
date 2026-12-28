@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Outlet } from 'react-router-dom';
 import { cn } from '../../lib/utils/cn';
 import { useAuthStore } from '../../lib/store/useAuthStore';
-import { fetchAuthMeApi } from '../../modules/auth/services/authApi';
+import { AuthApiError, fetchAuthMeApi } from '../../modules/auth/services/authApi';
 import { fetchTenantOrganizations } from '../../modules/saas/services/saasApi';
 import { SubscriptionBanner } from '../../modules/saas/components/SubscriptionBanner';
 import { Sidebar } from './Sidebar';
@@ -12,8 +12,10 @@ import { CommandPalette } from './CommandPalette';
 
 export function AppLayout() {
   const sessionToken = useAuthStore((s) => s.sessionToken);
+  const setAuthSession = useAuthStore((s) => s.setAuthSession);
   const setSaasContext = useAuthStore((s) => s.setSaasContext);
   const setOrganizations = useAuthStore((s) => s.setOrganizations);
+  const logout = useAuthStore((s) => s.logout);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
     if (typeof window !== 'undefined') {
       return window.innerWidth >= 768 && window.innerWidth < 1200;
@@ -56,6 +58,13 @@ export function AppLayout() {
       fetchAuthMeApi(sessionToken)
         .then((me) => {
           if (!active) return;
+          if (me.user?.id) {
+            setAuthSession({
+              token: sessionToken,
+              user: me.user,
+              databaseDriver: me.databaseDriver,
+            });
+          }
           setSaasContext({
             tenantId: me.tenantId ?? null,
             tenantName: me.tenantName ?? null,
@@ -67,8 +76,11 @@ export function AppLayout() {
             subscription: me.subscription ?? null,
           });
         })
-        .catch(() => {
-          // Non-fatal background sync
+        .catch((err) => {
+          if (!active) return;
+          if (err instanceof AuthApiError && err.status === 401) {
+            logout();
+          }
         });
       fetchTenantOrganizations()
         .then((res) => {
@@ -100,7 +112,7 @@ export function AppLayout() {
       active = false;
       window.clearInterval(interval);
     };
-  }, [sessionToken, setSaasContext, setOrganizations]);
+  }, [sessionToken, setAuthSession, setSaasContext, setOrganizations, logout]);
 
   return (
     <div className="min-h-screen relative bg-[var(--wo-canvas)] text-[var(--wo-text-primary)] overflow-x-clip">

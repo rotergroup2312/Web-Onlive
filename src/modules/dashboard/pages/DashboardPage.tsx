@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate } from 'react-router-dom';
 import {
@@ -62,11 +62,39 @@ export default function DashboardPage() {
   const allOrders = useOrdersStore((s) => s.orders);
   const { logAction } = useAudit();
 
+  const TASKS_STORAGE_KEY = `web-onlive-dashboard-tasks-v1:${activeOrgId || 'global'}`;
   const [period, setPeriod] = useState<DashboardPeriod>('weekly');
-  const [customTasks, setCustomTasks] = useState<DashboardNotification[]>([]);
+  const [customTasks, setCustomTasks] = useState<DashboardNotification[]>(() => {
+    if (typeof window === 'undefined' || !window.localStorage) return [];
+    try {
+      const raw = window.localStorage.getItem(
+        `web-onlive-dashboard-tasks-v1:${activeOrgId || 'global'}`
+      );
+      if (!raw) return [];
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? (parsed as DashboardNotification[]) : [];
+    } catch {
+      return [];
+    }
+  });
   const [taskModalOpen, setTaskModalOpen] = useState(false);
   const [taskTitle, setTaskTitle] = useState('');
   const [taskCategory, setTaskCategory] = useState('Təcili');
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.localStorage) return;
+    try {
+      const raw = window.localStorage.getItem(TASKS_STORAGE_KEY);
+      if (!raw) {
+        setCustomTasks([]);
+        return;
+      }
+      const parsed = JSON.parse(raw);
+      setCustomTasks(Array.isArray(parsed) ? (parsed as DashboardNotification[]) : []);
+    } catch {
+      setCustomTasks([]);
+    }
+  }, [TASKS_STORAGE_KEY]);
 
   const { data, isLoading } = useQuery({
     queryKey: ['dashboard', activeOrgId, activeWebsiteId, period],
@@ -105,16 +133,24 @@ export default function DashboardPage() {
   const handleAddTask = (e: React.FormEvent) => {
     e.preventDefault();
     if (taskTitle.trim().length < 3) return;
-    setCustomTasks((prev) => [
-      {
-        id: `task-${Date.now()}`,
-        category: taskCategory,
-        tone: taskCategory === 'Kritik' ? 'danger' : taskCategory === 'Təcili' ? 'warning' : 'info',
-        message: taskTitle.trim(),
-        timeAgo: 'İndicə',
-      },
-      ...prev,
-    ]);
+    setCustomTasks((prev) => {
+      const next = [
+        {
+          id: `task-${Date.now()}`,
+          category: taskCategory,
+          tone: (taskCategory === 'Kritik' ? 'danger' : taskCategory === 'Təcili' ? 'warning' : 'info') as DashboardNotification['tone'],
+          message: taskTitle.trim(),
+          timeAgo: 'İndicə',
+        },
+        ...prev,
+      ];
+      try {
+        window.localStorage.setItem(TASKS_STORAGE_KEY, JSON.stringify(next));
+      } catch {
+        // ignore storage quota errors
+      }
+      return next;
+    });
     logAction({
       module: 'tasks',
       action: 'create',

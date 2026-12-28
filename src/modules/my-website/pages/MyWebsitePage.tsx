@@ -7,12 +7,57 @@ import {
 } from '../../../config/site-categories';
 import { normalizeDomainSlug, useAuthStore } from '../../../lib/store/useAuthStore';
 import { useAudit } from '../../../lib/audit/useAudit';
+import { updateTenantWebsiteApi } from '../../saas/services/saasApi';
 import { cn } from '../../../lib/utils/cn';
 import { Badge, Button, GlassCard, Input, Select, Textarea, toast } from '../../../components/ui';
 import { CreateWebsiteModal } from '../../../components/shared/CreateWebsiteModal';
 import { SiteCategoryPicker } from '../../../components/shared/SiteCategoryPicker';
 
+const SEO_STORAGE_PREFIX = 'web-onlive-site-seo-v1:';
+
+interface PersistedSiteSeo {
+  seoTitle: string;
+  seoDescription: string;
+  headCode: string;
+}
+
+function loadSiteSeo(siteId: string, fallbackName: string): PersistedSiteSeo {
+  const fallback: PersistedSiteSeo = {
+    seoTitle: `${fallbackName} — Rəsmi Veb Sayt`,
+    seoDescription: 'Müasir məhsul və xidmətlər, onlayn sifariş və sürətli çatdırılma.',
+    headCode: '<!-- Google Analytics / Meta Pixel -->',
+  };
+  if (!siteId || typeof window === 'undefined' || !window.localStorage) {
+    return fallback;
+  }
+  try {
+    const raw = window.localStorage.getItem(`${SEO_STORAGE_PREFIX}${siteId}`);
+    if (!raw) return fallback;
+    const parsed = JSON.parse(raw) as Partial<PersistedSiteSeo>;
+    return {
+      seoTitle: typeof parsed.seoTitle === 'string' ? parsed.seoTitle : fallback.seoTitle,
+      seoDescription:
+        typeof parsed.seoDescription === 'string'
+          ? parsed.seoDescription
+          : fallback.seoDescription,
+      headCode: typeof parsed.headCode === 'string' ? parsed.headCode : fallback.headCode,
+    };
+  } catch {
+    return fallback;
+  }
+}
+
+function saveSiteSeo(siteId: string, data: PersistedSiteSeo): void {
+  if (!siteId || typeof window === 'undefined' || !window.localStorage) return;
+  try {
+    window.localStorage.setItem(`${SEO_STORAGE_PREFIX}${siteId}`, JSON.stringify(data));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
 export default function MyWebsitePage() {
+  const sessionToken = useAuthStore((s) => s.sessionToken);
   const activeOrg = useAuthStore((s) => s.getActiveOrganization());
   const activeWebsite = useAuthStore((s) => s.getActiveWebsite());
   const setActiveTenant = useAuthStore((s) => s.setActiveTenant);
@@ -20,6 +65,7 @@ export default function MyWebsitePage() {
   const { logAction } = useAudit();
 
   const [siteModalOpen, setSiteModalOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [domain, setDomain] = useState(activeWebsite.name);
   const [status, setStatus] = useState<'published' | 'draft'>(activeWebsite.status);
   const [categoryId, setCategoryId] = useState(
@@ -28,11 +74,15 @@ export default function MyWebsitePage() {
   const [subCategoryId, setSubCategoryId] = useState(
     activeWebsite.subCategoryId || activeOrg.subCategoryId || DEFAULT_SUBCATEGORY_ID
   );
-  const [seoTitle, setSeoTitle] = useState(`${activeWebsite.name} — Rəsmi Veb Sayt`);
-  const [seoDescription, setSeoDescription] = useState(
-    'Müasir məhsul və xidmətlər, onlayn sifariş və sürətli çatdırılma.'
+  const [seoTitle, setSeoTitle] = useState(
+    () => loadSiteSeo(activeWebsite.id, activeWebsite.name).seoTitle
   );
-  const [headCode, setHeadCode] = useState('<!-- Google Analytics / Meta Pixel -->');
+  const [seoDescription, setSeoDescription] = useState(
+    () => loadSiteSeo(activeWebsite.id, activeWebsite.name).seoDescription
+  );
+  const [headCode, setHeadCode] = useState(
+    () => loadSiteSeo(activeWebsite.id, activeWebsite.name).headCode
+  );
 
   useEffect(() => {
     setDomain(activeWebsite.name);
@@ -41,13 +91,35 @@ export default function MyWebsitePage() {
     setSubCategoryId(
       activeWebsite.subCategoryId || activeOrg.subCategoryId || DEFAULT_SUBCATEGORY_ID
     );
-    setSeoTitle(`${activeWebsite.name} — Rəsmi Veb Sayt`);
-  }, [activeWebsite.id, activeWebsite.name, activeWebsite.status, activeWebsite.categoryId, activeWebsite.subCategoryId, activeOrg.categoryId, activeOrg.subCategoryId]);
+    const savedSeo = loadSiteSeo(activeWebsite.id, activeWebsite.name);
+    setSeoTitle(savedSeo.seoTitle);
+    setSeoDescription(savedSeo.seoDescription);
+    setHeadCode(savedSeo.headCode);
+  }, [
+    activeWebsite.id,
+    activeWebsite.name,
+    activeWebsite.status,
+    activeWebsite.categoryId,
+    activeWebsite.subCategoryId,
+    activeOrg.categoryId,
+    activeOrg.subCategoryId,
+  ]);
 
-  const handleSave = (e: React.FormEvent) => {
+  const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (activeWebsite.id) {
-      const normalized = normalizeDomainSlug(domain);
+    if (!activeWebsite.id) return;
+    const normalized = normalizeDomainSlug(domain);
+    setSaving(true);
+    try {
+      if (sessionToken) {
+        await updateTenantWebsiteApi(activeWebsite.id, {
+          name: normalized.name,
+          domain: normalized.domain,
+          status,
+          categoryId,
+          subCategoryId,
+        });
+      }
       updateWebsite(activeOrg.id, activeWebsite.id, {
         name: normalized.name,
         domain: normalized.domain,
@@ -55,17 +127,26 @@ export default function MyWebsitePage() {
         categoryId,
         subCategoryId,
       });
+      saveSiteSeo(activeWebsite.id, { seoTitle, seoDescription, headCode });
+      logAction({
+        module: 'my-website',
+        action: 'update_seo',
+        target: normalized.name,
+        details: `Müəssisə: ${activeOrg.name} · Kateqoriya: ${getCategoryLabel(
+          categoryId,
+          subCategoryId
+        )}`,
+      });
+      toast('Sayt və SEO tənzimləmələri yadda saxlanıldı', 'success');
+    } catch (err) {
+      toast(
+        'Sayt yenilənmədi',
+        'error',
+        err instanceof Error ? err.message : 'Xəta baş verdi.'
+      );
+    } finally {
+      setSaving(false);
     }
-    logAction({
-      module: 'my-website',
-      action: 'update_seo',
-      target: domain,
-      details: `Müəssisə: ${activeOrg.name} · Kateqoriya: ${getCategoryLabel(
-        categoryId,
-        subCategoryId
-      )}`,
-    });
-    toast('Sayt və SEO tənzimləmələri yadda saxlanıldı', 'success');
   };
 
   return (
@@ -179,7 +260,7 @@ export default function MyWebsitePage() {
             onChange={(e) => setHeadCode(e.target.value)}
           />
           <div className="flex justify-end pt-2">
-            <Button type="submit" leftIcon={<Rocket className="w-4 h-4" />}>
+            <Button type="submit" loading={saving} leftIcon={<Rocket className="w-4 h-4" />}>
               Yadda saxla və yayımla
             </Button>
           </div>

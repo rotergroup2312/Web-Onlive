@@ -49,8 +49,16 @@ type BootstrapForm = z.infer<typeof bootstrapSchema>;
 
 export default function LoginPage() {
   const navigate = useNavigate();
+  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
+  const sessionToken = useAuthStore((s) => s.sessionToken);
   const setAuthSession = useAuthStore((s) => s.setAuthSession);
   const setSaasContext = useAuthStore((s) => s.setSaasContext);
+
+  useEffect(() => {
+    if (isAuthenticated && sessionToken) {
+      navigate('/', { replace: true });
+    }
+  }, [isAuthenticated, sessionToken, navigate]);
 
   const [status, setStatus] = useState<AuthStatusResponse | null>(null);
   const [serverError, setServerError] = useState<string | null>(null);

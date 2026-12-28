@@ -1,7 +1,28 @@
 import { create } from 'zustand';
 import type { CustomerRecord } from '../types';
 
-const SEED_CUSTOMERS: CustomerRecord[] = [];
+const STORAGE_KEY = 'web-onlive-customers-v1';
+
+function loadCustomers(): CustomerRecord[] {
+  if (typeof window === 'undefined' || !window.localStorage) return [];
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as CustomerRecord[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveCustomers(customers: CustomerRecord[]): void {
+  if (typeof window === 'undefined' || !window.localStorage) return;
+  try {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(customers));
+  } catch {
+    // ignore storage quota errors
+  }
+}
 
 interface CustomersState {
   customers: CustomerRecord[];
@@ -11,7 +32,7 @@ interface CustomersState {
 }
 
 export const useCustomersStore = create<CustomersState>((set) => ({
-  customers: SEED_CUSTOMERS,
+  customers: loadCustomers(),
   addCustomer: (data) => {
     const created: CustomerRecord = {
       ...data,
@@ -20,15 +41,23 @@ export const useCustomersStore = create<CustomersState>((set) => ({
       ordersCount: 0,
       createdAt: new Date().toISOString(),
     };
-    set((s) => ({ customers: [created, ...s.customers] }));
+    set((s) => {
+      const next = [created, ...s.customers];
+      saveCustomers(next);
+      return { customers: next };
+    });
     return created;
   },
   updateCustomer: (id, patch) =>
-    set((s) => ({
-      customers: s.customers.map((c) => (c.id === id ? { ...c, ...patch } : c)),
-    })),
+    set((s) => {
+      const next = s.customers.map((c) => (c.id === id ? { ...c, ...patch } : c));
+      saveCustomers(next);
+      return { customers: next };
+    }),
   deleteCustomer: (id) =>
-    set((s) => ({
-      customers: s.customers.filter((c) => c.id !== id),
-    })),
+    set((s) => {
+      const next = s.customers.filter((c) => c.id !== id);
+      saveCustomers(next);
+      return { customers: next };
+    }),
 }));

@@ -27,13 +27,22 @@ export interface AuthSessionResponse {
   databaseDriver: 'mysql' | 'sqlite';
 }
 
+export class AuthApiError extends Error {
+  status: number;
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = 'AuthApiError';
+    this.status = status;
+  }
+}
+
 async function parseJson<T>(res: Response): Promise<T> {
   const text = await res.text();
   let parsed: unknown = {};
   try {
     parsed = text ? JSON.parse(text) : {};
   } catch {
-    throw new Error(text || `HTTP ${res.status}`);
+    throw new AuthApiError(text || `HTTP ${res.status}`, res.status);
   }
   if (!res.ok) {
     const err = parsed as {
@@ -41,7 +50,10 @@ async function parseJson<T>(res: Response): Promise<T> {
       error?: string;
       issues?: Array<{ message?: string }>;
     };
-    throw new Error(err.issues?.[0]?.message || err.message || err.error || `HTTP ${res.status}`);
+    throw new AuthApiError(
+      err.issues?.[0]?.message || err.message || err.error || `HTTP ${res.status}`,
+      res.status
+    );
   }
   return parsed as T;
 }

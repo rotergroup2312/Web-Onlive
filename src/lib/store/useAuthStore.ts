@@ -74,6 +74,21 @@ const LEGACY_FAKE_ORG_IDS = new Set([
   'org-randevu-group',
 ]);
 const TENANTS_STORAGE_KEY = 'web-onlive-tenants-v2';
+const AUTH_STORAGE_KEY = 'web-onlive-auth-v1';
+
+interface PersistedAuthState {
+  sessionToken: string | null;
+  authDatabaseDriver: 'mysql' | 'sqlite';
+  user: AuthUser;
+  tenantId: string | null;
+  tenantName: string | null;
+  tenantRoleName: string | null;
+  permissionsVersion: number;
+  twoFactorEnabled: boolean;
+  effectivePermissions: string[];
+  deniedOverrideCodes: string[];
+  subscription: import('../../modules/saas/types').SubscriptionSummaryDto | null;
+}
 
 const EMPTY_ORGANIZATION_FALLBACK: OrganizationTenant = {
   id: '',
@@ -184,6 +199,88 @@ const DEFAULT_USER: AuthUser = {
   customPermissions: [],
 };
 
+function loadPersistedAuth(): PersistedAuthState {
+  const fallback: PersistedAuthState = {
+    sessionToken: null,
+    authDatabaseDriver: 'sqlite',
+    user: DEFAULT_USER,
+    tenantId: null,
+    tenantName: null,
+    tenantRoleName: null,
+    permissionsVersion: 1,
+    twoFactorEnabled: false,
+    effectivePermissions: [],
+    deniedOverrideCodes: [],
+    subscription: null,
+  };
+  if (typeof window === 'undefined' || !window.localStorage) {
+    return fallback;
+  }
+  try {
+    const raw = window.localStorage.getItem(AUTH_STORAGE_KEY);
+    if (!raw) return fallback;
+    const parsed = JSON.parse(raw) as Partial<PersistedAuthState>;
+    const token =
+      typeof parsed.sessionToken === 'string' && parsed.sessionToken.trim().length > 0
+        ? parsed.sessionToken.trim()
+        : null;
+    if (!token || !parsed.user || !parsed.user.id) {
+      return fallback;
+    }
+    return {
+      sessionToken: token,
+      authDatabaseDriver: parsed.authDatabaseDriver === 'mysql' ? 'mysql' : 'sqlite',
+      user: {
+        id: parsed.user.id,
+        fullName: parsed.user.fullName || '',
+        email: parsed.user.email || '',
+        title: parsed.user.title || '',
+        role: parsed.user.role || 'User',
+        customPermissions: Array.isArray(parsed.user.customPermissions)
+          ? parsed.user.customPermissions
+          : [],
+      },
+      tenantId: parsed.tenantId ?? null,
+      tenantName: parsed.tenantName ?? null,
+      tenantRoleName: parsed.tenantRoleName ?? null,
+      permissionsVersion:
+        typeof parsed.permissionsVersion === 'number' ? parsed.permissionsVersion : 1,
+      twoFactorEnabled: Boolean(parsed.twoFactorEnabled),
+      effectivePermissions: Array.isArray(parsed.effectivePermissions)
+        ? parsed.effectivePermissions
+        : [],
+      deniedOverrideCodes: Array.isArray(parsed.deniedOverrideCodes)
+        ? parsed.deniedOverrideCodes
+        : [],
+      subscription: parsed.subscription ?? null,
+    };
+  } catch {
+    return fallback;
+  }
+}
+
+function savePersistedAuth(data: PersistedAuthState): void {
+  if (typeof window === 'undefined' || !window.localStorage) return;
+  try {
+    if (!data.sessionToken || !data.user?.id) {
+      window.localStorage.removeItem(AUTH_STORAGE_KEY);
+      return;
+    }
+    window.localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(data));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+function clearPersistedAuth(): void {
+  if (typeof window === 'undefined' || !window.localStorage) return;
+  try {
+    window.localStorage.removeItem(AUTH_STORAGE_KEY);
+  } catch {
+    // ignore storage errors
+  }
+}
+
 interface AuthTenantState {
   isAuthenticated: boolean;
   sessionToken: string | null;
@@ -263,50 +360,60 @@ interface AuthTenantState {
 }
 
 const initialTenants = loadPersistedTenants();
+const initialAuth = loadPersistedAuth();
 
 export const useAuthStore = create<AuthTenantState>((set, get) => ({
-  isAuthenticated: false,
-  sessionToken: null,
-  authDatabaseDriver: 'sqlite',
-  user: DEFAULT_USER,
-  tenantId: null,
-  tenantName: null,
-  tenantRoleName: null,
-  permissionsVersion: 1,
-  twoFactorEnabled: false,
-  effectivePermissions: [],
-  deniedOverrideCodes: [],
-  subscription: null,
+  isAuthenticated: Boolean(initialAuth.sessionToken && initialAuth.user.id),
+  sessionToken: initialAuth.sessionToken,
+  authDatabaseDriver: initialAuth.authDatabaseDriver,
+  user: initialAuth.user,
+  tenantId: initialAuth.tenantId,
+  tenantName: initialAuth.tenantName,
+  tenantRoleName: initialAuth.tenantRoleName,
+  permissionsVersion: initialAuth.permissionsVersion,
+  twoFactorEnabled: initialAuth.twoFactorEnabled,
+  effectivePermissions: initialAuth.effectivePermissions,
+  deniedOverrideCodes: initialAuth.deniedOverrideCodes,
+  subscription: initialAuth.subscription,
   organizations: initialTenants.organizations,
   activeOrganizationId: initialTenants.activeOrganizationId,
   activeWebsiteId: initialTenants.activeWebsiteId,
   featureFlags: {},
 
   setSaasContext: (ctx) =>
-    set((state) => ({
-      tenantId: ctx.tenantId !== undefined ? ctx.tenantId : state.tenantId,
-      tenantName: ctx.tenantName !== undefined ? ctx.tenantName : state.tenantName,
-      tenantRoleName:
-        ctx.tenantRoleName !== undefined ? ctx.tenantRoleName : state.tenantRoleName,
-      permissionsVersion:
-        ctx.permissionsVersion !== undefined
-          ? ctx.permissionsVersion
-          : state.permissionsVersion,
-      twoFactorEnabled:
-        ctx.twoFactorEnabled !== undefined
-          ? ctx.twoFactorEnabled
-          : state.twoFactorEnabled,
-      effectivePermissions:
-        ctx.effectivePermissions !== undefined
-          ? ctx.effectivePermissions
-          : state.effectivePermissions,
-      deniedOverrideCodes:
-        ctx.deniedOverrideCodes !== undefined
-          ? ctx.deniedOverrideCodes
-          : state.deniedOverrideCodes,
-      subscription:
-        ctx.subscription !== undefined ? ctx.subscription : state.subscription,
-    })),
+    set((state) => {
+      const next = {
+        tenantId: ctx.tenantId !== undefined ? ctx.tenantId : state.tenantId,
+        tenantName: ctx.tenantName !== undefined ? ctx.tenantName : state.tenantName,
+        tenantRoleName:
+          ctx.tenantRoleName !== undefined ? ctx.tenantRoleName : state.tenantRoleName,
+        permissionsVersion:
+          ctx.permissionsVersion !== undefined
+            ? ctx.permissionsVersion
+            : state.permissionsVersion,
+        twoFactorEnabled:
+          ctx.twoFactorEnabled !== undefined
+            ? ctx.twoFactorEnabled
+            : state.twoFactorEnabled,
+        effectivePermissions:
+          ctx.effectivePermissions !== undefined
+            ? ctx.effectivePermissions
+            : state.effectivePermissions,
+        deniedOverrideCodes:
+          ctx.deniedOverrideCodes !== undefined
+            ? ctx.deniedOverrideCodes
+            : state.deniedOverrideCodes,
+        subscription:
+          ctx.subscription !== undefined ? ctx.subscription : state.subscription,
+      };
+      savePersistedAuth({
+        sessionToken: state.sessionToken,
+        authDatabaseDriver: state.authDatabaseDriver,
+        user: state.user,
+        ...next,
+      });
+      return next;
+    }),
 
   setAuthSession: ({ token, user: authUser, databaseDriver }) =>
     set((state) => {
@@ -363,18 +470,34 @@ export const useAuthStore = create<AuthTenantState>((set, get) => ({
         }
       }
 
+      const nextUser: AuthUser = {
+        id: authUser.id,
+        fullName: authUser.fullName,
+        email: authUser.email,
+        title: authUser.title,
+        role: authUser.role,
+        customPermissions: [],
+      };
+      const nextDriver = databaseDriver ?? state.authDatabaseDriver;
+      savePersistedAuth({
+        sessionToken: token,
+        authDatabaseDriver: nextDriver,
+        user: nextUser,
+        tenantId: state.tenantId,
+        tenantName: state.tenantName,
+        tenantRoleName: state.tenantRoleName,
+        permissionsVersion: state.permissionsVersion,
+        twoFactorEnabled: state.twoFactorEnabled,
+        effectivePermissions: state.effectivePermissions,
+        deniedOverrideCodes: state.deniedOverrideCodes,
+        subscription: state.subscription,
+      });
+
       return {
         isAuthenticated: true,
         sessionToken: token,
-        authDatabaseDriver: databaseDriver ?? state.authDatabaseDriver,
-        user: {
-          id: authUser.id,
-          fullName: authUser.fullName,
-          email: authUser.email,
-          title: authUser.title,
-          role: authUser.role,
-          customPermissions: [],
-        },
+        authDatabaseDriver: nextDriver,
+        user: nextUser,
         organizations,
         activeOrganizationId,
         activeWebsiteId,
@@ -441,10 +564,12 @@ export const useAuthStore = create<AuthTenantState>((set, get) => ({
     });
   },
 
-  logout: () =>
+  logout: () => {
+    clearPersistedAuth();
     set({
       isAuthenticated: false,
       sessionToken: null,
+      user: DEFAULT_USER,
       tenantId: null,
       tenantName: null,
       tenantRoleName: null,
@@ -453,12 +578,27 @@ export const useAuthStore = create<AuthTenantState>((set, get) => ({
       effectivePermissions: [],
       deniedOverrideCodes: [],
       subscription: null,
-    }),
+    });
+  },
 
   setRole: (role) =>
-    set((state) => ({
-      user: { ...state.user, role },
-    })),
+    set((state) => {
+      const nextUser = { ...state.user, role };
+      savePersistedAuth({
+        sessionToken: state.sessionToken,
+        authDatabaseDriver: state.authDatabaseDriver,
+        user: nextUser,
+        tenantId: state.tenantId,
+        tenantName: state.tenantName,
+        tenantRoleName: state.tenantRoleName,
+        permissionsVersion: state.permissionsVersion,
+        twoFactorEnabled: state.twoFactorEnabled,
+        effectivePermissions: state.effectivePermissions,
+        deniedOverrideCodes: state.deniedOverrideCodes,
+        subscription: state.subscription,
+      });
+      return { user: nextUser };
+    }),
 
   setActiveTenant: (organizationId, websiteId) => {
     const state = get();

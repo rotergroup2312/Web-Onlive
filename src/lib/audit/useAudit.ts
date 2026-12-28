@@ -18,7 +18,28 @@ export interface AuditLogEntry {
   details?: string;
 }
 
-const INITIAL_AUDIT_LOGS: AuditLogEntry[] = [];
+const AUDIT_STORAGE_KEY = 'web-onlive-audit-v1';
+
+function loadAuditLogs(): AuditLogEntry[] {
+  if (typeof window === 'undefined' || !window.localStorage) return [];
+  try {
+    const raw = window.localStorage.getItem(AUDIT_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as AuditLogEntry[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveAuditLogs(logs: AuditLogEntry[]): void {
+  if (typeof window === 'undefined' || !window.localStorage) return;
+  try {
+    window.localStorage.setItem(AUDIT_STORAGE_KEY, JSON.stringify(logs.slice(0, 200)));
+  } catch {
+    // ignore storage quota errors
+  }
+}
 
 interface AuditStoreState {
   logs: AuditLogEntry[];
@@ -26,18 +47,20 @@ interface AuditStoreState {
 }
 
 export const useAuditStore = create<AuditStoreState>((set) => ({
-  logs: INITIAL_AUDIT_LOGS,
+  logs: loadAuditLogs(),
   addEntry: (entry) =>
-    set((state) => ({
-      logs: [
+    set((state) => {
+      const next = [
         {
           ...entry,
           id: `aud-${Date.now()}`,
           timestamp: new Date().toISOString(),
         },
         ...state.logs,
-      ],
-    })),
+      ].slice(0, 200);
+      saveAuditLogs(next);
+      return { logs: next };
+    }),
 }));
 
 export function useAudit() {
