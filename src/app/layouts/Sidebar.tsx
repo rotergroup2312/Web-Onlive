@@ -2,15 +2,23 @@ import { useMemo, useState } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
+  Activity,
+  BarChart3,
+  BellRing,
+  CalendarClock,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
   Crown,
   FileClock,
+  GitBranch,
+  Inbox,
   Infinity as InfinityIcon,
   KeyRound,
   Layers,
+  ListChecks,
   Lock,
+  Radio,
   Settings,
   Shield,
   Users,
@@ -81,6 +89,30 @@ export function Sidebar({ collapsed, onToggleCollapse }: SidebarProps) {
     return {
       groupId: 'saas-tenant',
       label: 'Təşkilat İdarəetməsi',
+      items,
+    };
+  }, [user.role, effectivePermissions]);
+
+  const crmLinks = useMemo(() => {
+    const has = (code: string) =>
+      user.role === 'SuperAdmin' ||
+      user.role === 'Admin' ||
+      effectivePermissions.includes('*') ||
+      effectivePermissions.includes(code);
+    const items: Array<{ to: string; label: string; icon: typeof Inbox }> = [];
+    if (has('crm:leads:view')) items.push({ to: '/crm/leads', label: 'Müraciətlər', icon: Inbox });
+    if (has('crm:tasks:view')) items.push({ to: '/crm/tasks', label: 'Tapşırıqlar / SLA', icon: ListChecks });
+    if (has('crm:customers:view')) items.push({ to: '/crm/customers', label: 'Müştəri kartları', icon: Users });
+    if (has('crm:channels:view')) items.push({ to: '/crm/channels', label: 'Kanallar', icon: Radio });
+    if (has('crm:journeys:view')) items.push({ to: '/crm/journeys', label: 'Müştəri yolları', icon: GitBranch });
+    if (has('crm:schedules:view')) items.push({ to: '/crm/schedules', label: 'İş saatları', icon: CalendarClock });
+    if (has('crm:templates:view')) items.push({ to: '/crm/templates', label: 'Şablonlar', icon: BellRing });
+    if (has('crm:queue:view')) items.push({ to: '/crm/queue', label: 'İnteqrasiya növbəsi', icon: Activity });
+    if (has('crm:reports:view')) items.push({ to: '/crm/reports', label: 'CRM hesabatları', icon: BarChart3 });
+    if (items.length === 0) return null;
+    return {
+      groupId: 'crm-journey',
+      label: 'Müraciət və Müştəri Yolu',
       items,
     };
   }, [user.role, effectivePermissions]);
@@ -194,6 +226,69 @@ export function Sidebar({ collapsed, onToggleCollapse }: SidebarProps) {
             )}
             {(!collapsedGroups[saasLinks.groupId] || collapsed) &&
               saasLinks.items.map((item) => {
+                const Icon = item.icon;
+                const isActive =
+                  location.pathname === item.to ||
+                  location.pathname.startsWith(`${item.to}/`);
+                const el = (
+                  <NavLink
+                    key={item.to}
+                    to={item.to}
+                    aria-label={collapsed ? item.label : undefined}
+                    className={cn(
+                      'flex items-center rounded-2xl text-[13px] font-medium transition-all duration-150 shrink-0',
+                      collapsed
+                        ? 'w-11 h-11 justify-center p-0'
+                        : 'w-full min-h-[42px] gap-3 px-3.5 py-2.5',
+                      isActive
+                        ? 'bg-[#FF4E00] text-white font-semibold shadow-[0_6px_16px_rgba(255,78,0,0.34)]'
+                        : 'text-[var(--wo-text-secondary)] hover:text-[var(--wo-text-primary)] hover:bg-black/5 dark:hover:bg-white/[0.07]'
+                    )}
+                  >
+                    <Icon className="w-[18px] h-[18px] shrink-0" />
+                    {!collapsed && <span className="truncate flex-1">{item.label}</span>}
+                  </NavLink>
+                );
+                return collapsed ? (
+                  <Tooltip
+                    key={item.to}
+                    content={item.label}
+                    side="right"
+                    className="w-full flex justify-center"
+                  >
+                    {el}
+                  </Tooltip>
+                ) : (
+                  el
+                );
+              })}
+            {!collapsed && <div className="h-px bg-[var(--wo-glass-border)] mt-2" />}
+          </div>
+        )}
+        {crmLinks && (
+          <div
+            className={cn(
+              'flex flex-col w-full',
+              collapsed ? 'items-center gap-1.5' : 'gap-1'
+            )}
+          >
+            {!collapsed && (
+              <button
+                type="button"
+                onClick={() => toggleGroup(crmLinks.groupId)}
+                className="px-3 py-1.5 flex items-center justify-between text-[11px] font-bold text-[var(--wo-text-muted)] hover:text-[var(--wo-text-primary)] transition-colors cursor-pointer rounded-xl"
+              >
+                <span>{crmLinks.label}</span>
+                <ChevronDown
+                  className={cn(
+                    'w-3.5 h-3.5 transition-transform shrink-0',
+                    collapsedGroups[crmLinks.groupId] && '-rotate-90'
+                  )}
+                />
+              </button>
+            )}
+            {(!collapsedGroups[crmLinks.groupId] || collapsed) &&
+              crmLinks.items.map((item) => {
                 const Icon = item.icon;
                 const isActive =
                   location.pathname === item.to ||

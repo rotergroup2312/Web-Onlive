@@ -269,7 +269,8 @@ export function filterDepartmentsList(
   });
 }
 
-const STORAGE_PREFIX = 'wo:departments:v1:';
+const STORAGE_PREFIX = 'wo:departments:v2:';
+const LEGACY_STORAGE_PREFIX = 'wo:departments:v1:';
 
 export interface PersistedDepartmentsState {
   departments: DepartmentRecordItem[];
@@ -279,26 +280,23 @@ export interface PersistedDepartmentsState {
 export function loadDepartmentsState(
   organizationId: string
 ): PersistedDepartmentsState {
-  const fallback: PersistedDepartmentsState = {
-    departments: createSeedDepartments(organizationId),
-    positions: createSeedPositions(organizationId),
+  const empty: PersistedDepartmentsState = {
+    departments: [],
+    positions: [],
   };
   if (typeof window === 'undefined' || !window.localStorage) {
-    return fallback;
+    return empty;
   }
   try {
+    window.localStorage.removeItem(`${LEGACY_STORAGE_PREFIX}${organizationId}`);
     const raw = window.localStorage.getItem(`${STORAGE_PREFIX}${organizationId}`);
-    if (!raw) return fallback;
+    if (!raw) return empty;
     const parsed = JSON.parse(raw) as Partial<PersistedDepartmentsState>;
-    const departments = Array.isArray(parsed.departments)
-      ? parsed.departments
-      : fallback.departments;
-    const positions = Array.isArray(parsed.positions)
-      ? parsed.positions
-      : fallback.positions;
+    const departments = Array.isArray(parsed.departments) ? parsed.departments : [];
+    const positions = Array.isArray(parsed.positions) ? parsed.positions : [];
     return { departments, positions };
   } catch {
-    return fallback;
+    return empty;
   }
 }
 

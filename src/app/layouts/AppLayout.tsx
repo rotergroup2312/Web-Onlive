@@ -3,6 +3,7 @@ import { Outlet } from 'react-router-dom';
 import { cn } from '../../lib/utils/cn';
 import { useAuthStore } from '../../lib/store/useAuthStore';
 import { fetchAuthMeApi } from '../../modules/auth/services/authApi';
+import { fetchTenantOrganizations } from '../../modules/saas/services/saasApi';
 import { SubscriptionBanner } from '../../modules/saas/components/SubscriptionBanner';
 import { Sidebar } from './Sidebar';
 import { Topbar } from './Topbar';
@@ -12,6 +13,7 @@ import { CommandPalette } from './CommandPalette';
 export function AppLayout() {
   const sessionToken = useAuthStore((s) => s.sessionToken);
   const setSaasContext = useAuthStore((s) => s.setSaasContext);
+  const setOrganizations = useAuthStore((s) => s.setOrganizations);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
     if (typeof window !== 'undefined') {
       return window.innerWidth >= 768 && window.innerWidth < 1200;
@@ -68,6 +70,29 @@ export function AppLayout() {
         .catch(() => {
           // Non-fatal background sync
         });
+      fetchTenantOrganizations()
+        .then((res) => {
+          if (!active) return;
+          setOrganizations(
+            res.items.map((o) => ({
+              id: o.id,
+              name: o.name,
+              industry: o.industry,
+              categoryId: o.categoryId,
+              subCategoryId: o.subCategoryId,
+              plan: (o.plan === 'starter' || o.plan === 'growth' || o.plan === 'pro' || o.plan === 'enterprise'
+                ? o.plan
+                : 'starter'),
+              city: o.city,
+              description: o.description,
+              createdAt: o.createdAt,
+              websites: o.websites,
+            }))
+          );
+        })
+        .catch(() => {
+          // Non-fatal background sync
+        });
     };
     sync();
     const interval = window.setInterval(sync, 45_000);
@@ -75,7 +100,7 @@ export function AppLayout() {
       active = false;
       window.clearInterval(interval);
     };
-  }, [sessionToken, setSaasContext]);
+  }, [sessionToken, setSaasContext, setOrganizations]);
 
   return (
     <div className="min-h-screen relative bg-[var(--wo-canvas)] text-[var(--wo-text-primary)] overflow-x-clip">

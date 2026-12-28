@@ -27,6 +27,15 @@ import {
   updateTenantRolePermissions,
   updateTenantUser,
 } from '../services/tenantWorkspaceService';
+import {
+  createTenantOrganization,
+  createTenantWebsite,
+  deleteTenantOrganization,
+  deleteTenantWebsite,
+  listTenantOrganizations,
+  updateTenantOrganization,
+  updateTenantWebsite,
+} from '../services/tenantOrgService';
 import { extractRequestMeta, queryAuditLogs } from '../services/auditService';
 
 export function createTenantRouter(): Router {
@@ -340,6 +349,125 @@ export function createTenantRouter(): Router {
           limit: Number(req.query.limit) || 50,
           offset: Number(req.query.offset) || 0,
         });
+        res.json(result);
+      } catch (err) {
+        next(err);
+      }
+    }
+  );
+
+  // --- Organizations & Websites (strictly tenant-isolated with plan limits) ---
+  router.get('/tenant/organizations', async (req, res, next) => {
+    try {
+      const actor = getAuthSession(req);
+      const data = await listTenantOrganizations(actor);
+      res.json(data);
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.post(
+    '/tenant/organizations',
+    csrfProtection,
+    writeLimiter,
+    requireWritableSubscription,
+    requireSaasPermission('site:organizations:create'),
+    async (req, res, next) => {
+      try {
+        const actor = getAuthSession(req);
+        const { ipAddress } = extractRequestMeta(req);
+        const result = await createTenantOrganization(actor, req.body, ipAddress);
+        res.status(201).json(result);
+      } catch (err) {
+        next(err);
+      }
+    }
+  );
+
+  router.put(
+    '/tenant/organizations/:orgId',
+    csrfProtection,
+    writeLimiter,
+    requireWritableSubscription,
+    requireSaasPermission('site:organizations:edit'),
+    async (req, res, next) => {
+      try {
+        const actor = getAuthSession(req);
+        const { ipAddress } = extractRequestMeta(req);
+        const result = await updateTenantOrganization(actor, req.params.orgId, req.body, ipAddress);
+        res.json(result);
+      } catch (err) {
+        next(err);
+      }
+    }
+  );
+
+  router.delete(
+    '/tenant/organizations/:orgId',
+    csrfProtection,
+    writeLimiter,
+    requireWritableSubscription,
+    requireSaasPermission('site:organizations:delete'),
+    async (req, res, next) => {
+      try {
+        const actor = getAuthSession(req);
+        const { ipAddress } = extractRequestMeta(req);
+        const result = await deleteTenantOrganization(actor, req.params.orgId, ipAddress);
+        res.json(result);
+      } catch (err) {
+        next(err);
+      }
+    }
+  );
+
+  router.post(
+    '/tenant/websites',
+    csrfProtection,
+    writeLimiter,
+    requireWritableSubscription,
+    requireSaasPermission('site:websites:create'),
+    async (req, res, next) => {
+      try {
+        const actor = getAuthSession(req);
+        const { ipAddress } = extractRequestMeta(req);
+        const result = await createTenantWebsite(actor, req.body, ipAddress);
+        res.status(201).json(result);
+      } catch (err) {
+        next(err);
+      }
+    }
+  );
+
+  router.put(
+    '/tenant/websites/:siteId',
+    csrfProtection,
+    writeLimiter,
+    requireWritableSubscription,
+    requireSaasPermission('site:websites:edit'),
+    async (req, res, next) => {
+      try {
+        const actor = getAuthSession(req);
+        const { ipAddress } = extractRequestMeta(req);
+        const result = await updateTenantWebsite(actor, req.params.siteId, req.body, ipAddress);
+        res.json(result);
+      } catch (err) {
+        next(err);
+      }
+    }
+  );
+
+  router.delete(
+    '/tenant/websites/:siteId',
+    csrfProtection,
+    writeLimiter,
+    requireWritableSubscription,
+    requireSaasPermission('site:websites:delete'),
+    async (req, res, next) => {
+      try {
+        const actor = getAuthSession(req);
+        const { ipAddress } = extractRequestMeta(req);
+        const result = await deleteTenantWebsite(actor, req.params.siteId, ipAddress);
         res.json(result);
       } catch (err) {
         next(err);

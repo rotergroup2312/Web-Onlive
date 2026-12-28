@@ -184,9 +184,24 @@ export default function TenantsPage() {
                         <span className={`text-xs font-semibold ${meta.color}`}>{meta.label}</span>
                       </td>
                       <td className="px-4 py-3 text-xs text-[var(--wo-text-secondary)] tabular-nums whitespace-nowrap">
-                        Müəssisə {t.usage.organizations}/{t.subscription?.limits.maxOrganizations ?? '—'} ·{' '}
-                        Sayt {t.usage.websites}/{t.subscription?.limits.maxWebsites ?? '—'} ·{' '}
-                        İst. {t.usage.users}/{t.subscription?.limits.maxUsers ?? '—'}
+                        Müəssisə {t.usage.organizations}/
+                        {t.subscription
+                          ? t.subscription.limits.maxOrganizations < 0
+                            ? 'Limitsiz'
+                            : t.subscription.limits.maxOrganizations
+                          : '—'}{' '}
+                        · Sayt {t.usage.websites}/
+                        {t.subscription
+                          ? t.subscription.limits.maxWebsites < 0
+                            ? 'Limitsiz'
+                            : t.subscription.limits.maxWebsites
+                          : '—'}{' '}
+                        · İst. {t.usage.users}/
+                        {t.subscription
+                          ? t.subscription.limits.maxUsers < 0
+                            ? 'Limitsiz'
+                            : t.subscription.limits.maxUsers
+                          : '—'}
                       </td>
                       <td className="px-4 py-3 text-xs text-[var(--wo-text-muted)] tabular-nums whitespace-nowrap">
                         {t.subscription?.endsAt

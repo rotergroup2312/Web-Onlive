@@ -206,7 +206,7 @@ async function seedWebsiteContent(spec: SeedSiteSpec, orgName: string): Promise<
       data: JSON.stringify(v1Tokens),
       status: 'ARCHIVED',
       source: 'MANUAL',
-      createdBy: 'Elvin Məmmədov',
+      createdBy: 'System',
       publishedAt: new Date(Date.now() - 86400_000 * 7),
     },
   });
@@ -220,7 +220,7 @@ async function seedWebsiteContent(spec: SeedSiteSpec, orgName: string): Promise<
       data: JSON.stringify(v2Tokens),
       status: 'PUBLISHED',
       source: 'MANUAL',
-      createdBy: 'Elvin Məmmədov',
+      createdBy: 'System',
       publishedAt: new Date(),
     },
   });
@@ -465,6 +465,27 @@ async function ensureSqliteSchemaReady(): Promise<void> {
     'TwoFactorRecoveryCode',
     'NotificationEvent',
     'AuditLog',
+    'CrmChannelCategory',
+    'CrmChannel',
+    'CrmChannelAssignmentRule',
+    'CrmChannelRouteCursor',
+    'CrmLeadIngestJob',
+    'CrmCustomerFieldDef',
+    'CrmCustomer',
+    'CrmCustomerAttachment',
+    'CrmCustomerMergeProposal',
+    'CrmJourney',
+    'CrmJourneyVersion',
+    'CrmJourneyStage',
+    'CrmJourneyTransition',
+    'CrmAutomationRule',
+    'CrmLead',
+    'CrmLeadStageHistory',
+    'CrmEmployeeSchedule',
+    'CrmWorkTask',
+    'CrmTaskTimelineEvent',
+    'CrmNotificationTemplate',
+    'CrmNotificationDelivery',
   ];
   const inClause = requiredTables.map((t) => `'${t}'`).join(', ');
   const existingTables = await prisma.$queryRawUnsafe<Array<{ name: string }>>(
@@ -496,239 +517,6 @@ export async function bootstrapDatabase(): Promise<void> {
 
     await ensureSqliteSchemaReady();
     await ensureSaasCatalogAndPlansSeeded();
-
-    await prisma.organization.upsert({
-      where: { id: 'org-baku-elektronika' },
-      update: {},
-      create: {
-        id: 'org-baku-elektronika',
-        name: 'Bakı Elektronika MMC',
-        industry: 'Onlayn Mağaza · Elektronika',
-        categoryId: 'onlayn-magaza',
-        subCategoryId: 'elektronika',
-        plan: 'pro',
-        city: 'Bakı',
-        description: 'Elektronika pərakəndə və korporativ B2B satış şəbəkəsi.',
-      },
-    });
-
-    await prisma.organization.upsert({
-      where: { id: 'org-randevu-group' },
-      update: {},
-      create: {
-        id: 'org-randevu-group',
-        name: 'Randevu Hospitality Group',
-        industry: 'Restoran və Qida Saytı · Kafe və Qəhvəxana',
-        categoryId: 'restoran-ve-qida-sayti',
-        subCategoryId: 'kafe-ve-qehvexana',
-        plan: 'growth',
-        city: 'Bakı',
-        description: 'Şəhər mərkəzində restoran, kafe və pizza çatdırılma brendləri.',
-      },
-    });
-
-    await seedWebsiteContent(
-      {
-        id: 'site-baku-main',
-        organizationId: 'org-baku-elektronika',
-        name: 'bakuelektronika.az',
-        domain: 'https://bakuelektronika.az',
-        status: 'published',
-        categoryId: 'onlayn-magaza',
-        subCategoryId: 'elektronika',
-        presetId: 'modern',
-        themeName: 'Bakı Elektronika Modern',
-        primaryColor: '#FF4E00',
-        mode: 'dark',
-        city: 'Bakı',
-        phone: '+994 50 404 55 00',
-        email: 'info@bakuelektronika.az',
-        address: 'Nizami küç. 94, Bakı',
-        whatsappPhone: '+994504045500',
-        menuCategories: [
-          {
-            externalId: 'cat-smartphones',
-            slug: 'smartfonlar',
-            name: 'Smartfonlar',
-            description: 'Fləqman və gündəlik smartfon modelləri',
-          },
-          {
-            externalId: 'cat-laptops',
-            slug: 'noutbuklar',
-            name: 'Noutbuklar',
-            description: 'İş və oyun noutbukları',
-          },
-        ],
-        menuItems: [
-          {
-            externalId: 'itm-iphone-16',
-            categoryExternalId: 'cat-smartphones',
-            slug: 'iphone-16-pro',
-            name: 'iPhone 16 Pro 256GB',
-            description: 'Titan korpus, A18 Pro prosessor, rəsmi zəmanət',
-            price: 2890,
-            tags: ['Yeni', 'Stokda'],
-          },
-          {
-            externalId: 'itm-macbook-air',
-            categoryExternalId: 'cat-laptops',
-            slug: 'macbook-air-m3',
-            name: 'MacBook Air 13" M3',
-            description: '16GB RAM, 512GB SSD, Space Gray',
-            price: 2650,
-            tags: ['Endirim'],
-          },
-        ],
-      },
-      'Bakı Elektronika MMC'
-    );
-
-    await seedWebsiteContent(
-      {
-        id: 'site-baku-b2b',
-        organizationId: 'org-baku-elektronika',
-        name: 'b2b.bakuelektronika.az',
-        domain: 'https://b2b.bakuelektronika.az',
-        status: 'published',
-        categoryId: 'korporativ-sayt',
-        subCategoryId: 'sirket-sayti',
-        presetId: 'elegant',
-        themeName: 'Korporativ B2B Elegant',
-        primaryColor: '#C59B5F',
-        mode: 'dark',
-        city: 'Bakı',
-        phone: '+994 50 404 55 01',
-        email: 'b2b@bakuelektronika.az',
-        address: 'Azadlıq pr. 32, Bakı',
-        whatsappPhone: '+994504045501',
-        menuCategories: [
-          {
-            externalId: 'cat-b2b-office',
-            slug: 'ofis-texnikasi',
-            name: 'Ofis Texnikası',
-            description: 'Korporativ topdan təchizat',
-          },
-        ],
-        menuItems: [
-          {
-            externalId: 'itm-b2b-workstation',
-            categoryExternalId: 'cat-b2b-office',
-            slug: 'korporativ-workstation-paket',
-            name: 'Korporativ Workstation Paketi (10 ədəd)',
-            description: '3 il yerində texniki xidmət daxil',
-            price: 18500,
-            tags: ['B2B'],
-          },
-        ],
-      },
-      'Bakı Elektronika MMC'
-    );
-
-    await seedWebsiteContent(
-      {
-        id: 'site-randevu-cafe',
-        organizationId: 'org-randevu-group',
-        name: 'randevucafe.az',
-        domain: 'https://randevucafe.az',
-        status: 'published',
-        categoryId: 'restoran-ve-qida-sayti',
-        subCategoryId: 'kafe-ve-qehvexana',
-        presetId: 'randevu-cafe',
-        themeName: 'Randevu Warm Espresso',
-        primaryColor: '#A16207',
-        mode: 'light',
-        city: 'Bakı',
-        phone: '+994 55 710 22 33',
-        email: 'hello@randevucafe.az',
-        address: 'Fəvvarələr meydanı 14, Bakı',
-        whatsappPhone: '+994557102233',
-        menuCategories: [
-          {
-            externalId: 'cat-coffee',
-            slug: 'qehveler',
-            name: 'Xüsusi Qəhvələr',
-            description: 'Təzə qovrulmuş Arabica dənələri',
-          },
-          {
-            externalId: 'cat-desserts',
-            slug: 'desertler',
-            name: 'Desertlər',
-            description: 'Ev üsulu tortlar və kruassanlar',
-          },
-        ],
-        menuItems: [
-          {
-            externalId: 'itm-randevu-latte',
-            categoryExternalId: 'cat-coffee',
-            slug: 'xususi-randevu-latte',
-            name: 'Xüsusi Randevu Latte',
-            description: 'Duzlu karamel və ikiqat espresso (350ml)',
-            price: 8.5,
-            tags: ['İsti', 'Hit'],
-          },
-          {
-            externalId: 'itm-san-sebastian',
-            categoryExternalId: 'cat-desserts',
-            slug: 'san-sebastian-cheesecake',
-            name: 'San Sebastian Cheesecake',
-            description: 'Belçika şokoladı sousu ilə',
-            price: 12,
-            tags: ['Chef Choice'],
-          },
-        ],
-      },
-      'Randevu Hospitality Group'
-    );
-
-    await seedWebsiteContent(
-      {
-        id: 'site-pizzamania',
-        organizationId: 'org-randevu-group',
-        name: 'pizzamania.az',
-        domain: 'https://pizzamania.az',
-        status: 'draft',
-        categoryId: 'restoran-ve-qida-sayti',
-        subCategoryId: 'fast-food',
-        presetId: 'pizzamania',
-        themeName: 'Pizzamania Flame',
-        primaryColor: '#EA580C',
-        mode: 'dark',
-        city: 'Bakı',
-        phone: '+994 55 710 44 55',
-        email: 'order@pizzamania.az',
-        address: 'Nərimanov r., Təbriz küç. 41',
-        whatsappPhone: '+994557104455',
-        menuCategories: [
-          {
-            externalId: 'cat-pizzas',
-            slug: 'pizzalar',
-            name: 'Odun Sobası Pizzaları',
-            description: '32sm və 40sm isti çatdırılma',
-          },
-        ],
-        menuItems: [
-          {
-            externalId: 'itm-margherita',
-            categoryExternalId: 'cat-pizzas',
-            slug: 'klassik-margherita',
-            name: 'Klassik Margherita',
-            description: 'Mozzarella, San Marzano pomidor sousu, reyhan',
-            price: 16,
-            tags: ['Vegetarian'],
-          },
-          {
-            externalId: 'itm-pepperoni',
-            categoryExternalId: 'cat-pizzas',
-            slug: 'pepperoni-spicy',
-            name: 'Pepperoni Spicy',
-            description: 'Mal əti pepperoni, jalapeno, mozzarella',
-            price: 21,
-            tags: ['Acılı'],
-          },
-        ],
-      },
-      'Randevu Hospitality Group'
-    );
   })();
 
   return bootPromise;

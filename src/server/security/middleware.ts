@@ -50,15 +50,15 @@ function decodeHeaderSafe(val: string | undefined, fallback?: string): string | 
 export function extractTenantContext(req: Request): TenantRequestContext {
   const tenantId = normalizeIdHeader(
     req.header('x-tenant-id'),
-    'org-baku-elektronika'
+    'default-org'
   );
   const websiteId = normalizeIdHeader(
     req.header('x-website-id'),
-    'site-baku-main'
+    'default-site'
   );
   const actorName = (
-    decodeHeaderSafe(req.header('x-actor-name'), 'Elvin Məmmədov') ||
-    'Elvin Məmmədov'
+    decodeHeaderSafe(req.header('x-actor-name'), 'System') ||
+    'System'
   ).slice(0, 120);
   const rawRole = (req.header('x-actor-role') || 'SuperAdmin').trim();
   const actorRole = ALLOWED_READ_ROLES.has(rawRole) ? rawRole : 'User';

@@ -67,80 +67,24 @@ export interface CreateWebsitePayload {
   switchToNew?: boolean;
 }
 
-export const SEED_ORGANIZATIONS: OrganizationTenant[] = [
-  {
-    id: 'org-baku-elektronika',
-    name: 'Bakı Elektronika MMC',
-    industry: 'Onlayn Mağaza · Elektronika',
-    categoryId: 'onlayn-magaza',
-    subCategoryId: 'elektronika',
-    plan: 'pro',
-    city: 'Bakı',
-    description: 'Elektronika pərakəndə və korporativ B2B satış şəbəkəsi.',
-    createdAt: '2025-01-15T09:00:00Z',
-    websites: [
-      {
-        id: 'site-baku-main',
-        organizationId: 'org-baku-elektronika',
-        name: 'bakuelektronika.az',
-        domain: 'https://bakuelektronika.az',
-        themeId: 'modern',
-        status: 'published',
-        categoryId: 'onlayn-magaza',
-        subCategoryId: 'elektronika',
-        createdAt: '2025-01-15T09:30:00Z',
-      },
-      {
-        id: 'site-baku-b2b',
-        organizationId: 'org-baku-elektronika',
-        name: 'b2b.bakuelektronika.az',
-        domain: 'https://b2b.bakuelektronika.az',
-        themeId: 'elegant',
-        status: 'published',
-        categoryId: 'korporativ-sayt',
-        subCategoryId: 'sirket-sayti',
-        createdAt: '2025-02-10T11:00:00Z',
-      },
-    ],
-  },
-  {
-    id: 'org-randevu-group',
-    name: 'Randevu Hospitality Group',
-    industry: 'Restoran və Qida Saytı · Kafe və Qəhvəxana',
-    categoryId: 'restoran-ve-qida-sayti',
-    subCategoryId: 'kafe-ve-qehvexana',
-    plan: 'growth',
-    city: 'Bakı',
-    description: 'Şəhər mərkəzində restoran, kafe və pizza çatdırılma brendləri.',
-    createdAt: '2025-02-01T10:00:00Z',
-    websites: [
-      {
-        id: 'site-randevu-cafe',
-        organizationId: 'org-randevu-group',
-        name: 'randevucafe.az',
-        domain: 'https://randevucafe.az',
-        themeId: 'randevu-cafe',
-        status: 'published',
-        categoryId: 'restoran-ve-qida-sayti',
-        subCategoryId: 'kafe-ve-qehvexana',
-        createdAt: '2025-02-01T10:30:00Z',
-      },
-      {
-        id: 'site-pizzamania',
-        organizationId: 'org-randevu-group',
-        name: 'pizzamania.az',
-        domain: 'https://pizzamania.az',
-        themeId: 'pizzamania',
-        status: 'draft',
-        categoryId: 'restoran-ve-qida-sayti',
-        subCategoryId: 'fast-food',
-        createdAt: '2025-03-04T14:00:00Z',
-      },
-    ],
-  },
-];
+export const SEED_ORGANIZATIONS: OrganizationTenant[] = [];
 
-const TENANTS_STORAGE_KEY = 'web-onlive-tenants-v1';
+const LEGACY_FAKE_ORG_IDS = new Set([
+  'org-baku-elektronika',
+  'org-randevu-group',
+]);
+const TENANTS_STORAGE_KEY = 'web-onlive-tenants-v2';
+
+const EMPTY_ORGANIZATION_FALLBACK: OrganizationTenant = {
+  id: '',
+  name: 'Müəssisə yaradılmayıb',
+  industry: '',
+  categoryId: DEFAULT_CATEGORY_ID,
+  subCategoryId: DEFAULT_SUBCATEGORY_ID,
+  plan: 'starter',
+  city: '',
+  websites: [],
+};
 
 interface PersistedTenants {
   organizations: OrganizationTenant[];
@@ -150,26 +94,31 @@ interface PersistedTenants {
 
 function loadPersistedTenants(): PersistedTenants {
   const fallback: PersistedTenants = {
-    organizations: SEED_ORGANIZATIONS,
-    activeOrganizationId: SEED_ORGANIZATIONS[0].id,
-    activeWebsiteId: SEED_ORGANIZATIONS[0].websites[0].id,
+    organizations: [],
+    activeOrganizationId: '',
+    activeWebsiteId: '',
   };
   if (typeof window === 'undefined' || !window.localStorage) {
     return fallback;
   }
   try {
+    // Purge legacy seeded tenant cache
+    window.localStorage.removeItem('web-onlive-tenants-v1');
     const raw = window.localStorage.getItem(TENANTS_STORAGE_KEY);
     if (!raw) return fallback;
     const parsed = JSON.parse(raw) as Partial<PersistedTenants>;
-    if (!Array.isArray(parsed.organizations) || parsed.organizations.length === 0) {
+    if (!Array.isArray(parsed.organizations)) {
       return fallback;
     }
-    const orgs: OrganizationTenant[] = parsed.organizations.map((org) => ({
-      ...org,
-      categoryId: org.categoryId || DEFAULT_CATEGORY_ID,
-      subCategoryId: org.subCategoryId || DEFAULT_SUBCATEGORY_ID,
-      websites: Array.isArray(org.websites) ? org.websites : [],
-    }));
+    const orgs: OrganizationTenant[] = parsed.organizations
+      .filter((org) => org && org.id && !LEGACY_FAKE_ORG_IDS.has(org.id))
+      .map((org) => ({
+        ...org,
+        categoryId: org.categoryId || DEFAULT_CATEGORY_ID,
+        subCategoryId: org.subCategoryId || DEFAULT_SUBCATEGORY_ID,
+        websites: Array.isArray(org.websites) ? org.websites : [],
+      }));
+    if (orgs.length === 0) return fallback;
     const activeOrg =
       orgs.find((o) => o.id === parsed.activeOrganizationId) ?? orgs[0];
     const activeSite =
@@ -227,11 +176,11 @@ export function normalizeDomainSlug(raw: string): { name: string; domain: string
 }
 
 const DEFAULT_USER: AuthUser = {
-  id: 'usr-elvin-01',
-  fullName: 'Elvin Məmmədov',
-  email: 'elvin@webonlive.az',
-  title: 'Baş İcraçı Direktor',
-  role: 'SuperAdmin',
+  id: '',
+  fullName: '',
+  email: '',
+  title: '',
+  role: 'User',
   customPermissions: [],
 };
 
@@ -305,6 +254,10 @@ interface AuthTenantState {
     >
   ) => void;
   deleteWebsite: (organizationId: string, websiteId: string) => void;
+  setOrganizations: (
+    organizations: OrganizationTenant[],
+    switchTo?: { organizationId?: string; websiteId?: string }
+  ) => void;
   getActiveOrganization: () => OrganizationTenant;
   getActiveWebsite: () => WebsiteTenant;
 }
@@ -634,28 +587,47 @@ export const useAuthStore = create<AuthTenantState>((set, get) => ({
 
   deleteOrganization: (organizationId) => {
     const state = get();
-    if (state.organizations.length <= 1) return false;
     const remaining = state.organizations.filter((o) => o.id !== organizationId);
     const nextActiveOrg =
       state.activeOrganizationId === organizationId
         ? remaining[0]
         : remaining.find((o) => o.id === state.activeOrganizationId) ?? remaining[0];
+    const nextActiveOrgId = nextActiveOrg?.id ?? '';
     const nextActiveSiteId =
       state.activeOrganizationId === organizationId
-        ? nextActiveOrg.websites[0]?.id ?? ''
+        ? nextActiveOrg?.websites[0]?.id ?? ''
         : state.activeWebsiteId;
     savePersistedTenants({
       organizations: remaining,
-      activeOrganizationId: nextActiveOrg.id,
+      activeOrganizationId: nextActiveOrgId,
       activeWebsiteId: nextActiveSiteId,
     });
     set({
       organizations: remaining,
-      activeOrganizationId: nextActiveOrg.id,
+      activeOrganizationId: nextActiveOrgId,
       activeWebsiteId: nextActiveSiteId,
     });
     return true;
   },
+
+  setOrganizations: (organizations, switchTo) =>
+    set((state) => {
+      const requestedOrgId = switchTo?.organizationId ?? state.activeOrganizationId;
+      const activeOrg =
+        organizations.find((o) => o.id === requestedOrgId) ?? organizations[0];
+      const activeOrganizationId = activeOrg?.id ?? '';
+      const requestedSiteId = switchTo?.websiteId ?? state.activeWebsiteId;
+      const activeSite =
+        activeOrg?.websites.find((w) => w.id === requestedSiteId) ??
+        activeOrg?.websites[0];
+      const activeWebsiteId = activeSite?.id ?? '';
+      savePersistedTenants({
+        organizations,
+        activeOrganizationId,
+        activeWebsiteId,
+      });
+      return { organizations, activeOrganizationId, activeWebsiteId };
+    }),
 
   createWebsite: (payload) => {
     const state = get();
@@ -741,7 +713,8 @@ export const useAuthStore = create<AuthTenantState>((set, get) => ({
     const state = get();
     return (
       state.organizations.find((o) => o.id === state.activeOrganizationId) ??
-      state.organizations[0]
+      state.organizations[0] ??
+      EMPTY_ORGANIZATION_FALLBACK
     );
   },
 
@@ -757,8 +730,8 @@ export const useAuthStore = create<AuthTenantState>((set, get) => ({
         domain: '',
         themeId: 'modern',
         status: 'draft',
-        categoryId: org.categoryId,
-        subCategoryId: org.subCategoryId,
+        categoryId: org.categoryId || DEFAULT_CATEGORY_ID,
+        subCategoryId: org.subCategoryId || DEFAULT_SUBCATEGORY_ID,
       }
     );
   },

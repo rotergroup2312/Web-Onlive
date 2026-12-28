@@ -192,7 +192,8 @@ export function filterServicesList(
   });
 }
 
-const STORAGE_PREFIX = 'wo:services:v1:';
+const STORAGE_PREFIX = 'wo:services:v2:';
+const LEGACY_STORAGE_PREFIX = 'wo:services:v1:';
 
 export interface PersistedServicesState {
   categories: ServiceCategoryItem[];
@@ -200,27 +201,23 @@ export interface PersistedServicesState {
 }
 
 export function loadServicesState(organizationId: string): PersistedServicesState {
-  const fallback: PersistedServicesState = {
-    categories: createSeedServiceCategories(organizationId),
-    services: createSeedServices(organizationId),
+  const empty: PersistedServicesState = {
+    categories: [],
+    services: [],
   };
   if (typeof window === 'undefined' || !window.localStorage) {
-    return fallback;
+    return empty;
   }
   try {
+    window.localStorage.removeItem(`${LEGACY_STORAGE_PREFIX}${organizationId}`);
     const raw = window.localStorage.getItem(`${STORAGE_PREFIX}${organizationId}`);
-    if (!raw) return fallback;
+    if (!raw) return empty;
     const parsed = JSON.parse(raw) as Partial<PersistedServicesState>;
-    const categories =
-      Array.isArray(parsed.categories) && parsed.categories.length > 0
-        ? parsed.categories
-        : fallback.categories;
-    const services = Array.isArray(parsed.services)
-      ? parsed.services
-      : fallback.services;
+    const categories = Array.isArray(parsed.categories) ? parsed.categories : [];
+    const services = Array.isArray(parsed.services) ? parsed.services : [];
     return { categories, services };
   } catch {
-    return fallback;
+    return empty;
   }
 }
 

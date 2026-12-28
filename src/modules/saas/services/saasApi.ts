@@ -308,6 +308,133 @@ export async function fetchTenantAuditLogs(params: Record<string, string | numbe
   );
 }
 
+// --- Tenant Organizations & Websites (server-enforced plan limits) ---
+export interface ServerWebsiteDto {
+  id: string;
+  organizationId: string;
+  name: string;
+  domain: string;
+  themeId: string;
+  status: 'draft' | 'published';
+  categoryId: string;
+  subCategoryId: string;
+  description: string;
+  createdAt: string;
+}
+
+export interface ServerOrganizationDto {
+  id: string;
+  tenantId: string | null;
+  name: string;
+  industry: string;
+  categoryId: string;
+  subCategoryId: string;
+  plan: string;
+  city: string;
+  description: string;
+  createdAt: string;
+  websites: ServerWebsiteDto[];
+}
+
+export interface TenantQuotaPayload {
+  usage: { organizations: number; websites: number; users: number; storageMb: number } | null;
+  limits: {
+    maxOrganizations: number;
+    maxWebsites: number;
+    maxUsers: number;
+    maxStorageMb: number;
+  } | null;
+}
+
+export async function fetchTenantOrganizations() {
+  return apiRequest<{ items: ServerOrganizationDto[] } & TenantQuotaPayload>(
+    '/api/tenant/organizations'
+  );
+}
+
+export async function createTenantOrganizationApi(payload: {
+  name: string;
+  city?: string;
+  categoryId?: string;
+  subCategoryId?: string;
+  industry?: string;
+  description?: string;
+  createInitialWebsite?: boolean;
+  initialSiteName?: string;
+  initialSiteDomain?: string;
+  initialSiteThemeId?: string;
+}) {
+  return apiRequest<{ organization: ServerOrganizationDto } & TenantQuotaPayload>(
+    '/api/tenant/organizations',
+    { method: 'POST', body: JSON.stringify(payload) }
+  );
+}
+
+export async function updateTenantOrganizationApi(
+  orgId: string,
+  payload: {
+    name?: string;
+    city?: string;
+    categoryId?: string;
+    subCategoryId?: string;
+    industry?: string;
+    description?: string;
+  }
+) {
+  return apiRequest<{ organization: ServerOrganizationDto }>(
+    `/api/tenant/organizations/${encodeURIComponent(orgId)}`,
+    { method: 'PUT', body: JSON.stringify(payload) }
+  );
+}
+
+export async function deleteTenantOrganizationApi(orgId: string) {
+  return apiRequest<{ deleted: boolean } & TenantQuotaPayload>(
+    `/api/tenant/organizations/${encodeURIComponent(orgId)}`,
+    { method: 'DELETE' }
+  );
+}
+
+export async function createTenantWebsiteApi(payload: {
+  organizationId: string;
+  name: string;
+  domain: string;
+  themeId?: string;
+  status?: 'draft' | 'published';
+  categoryId?: string;
+  subCategoryId?: string;
+  description?: string;
+}) {
+  return apiRequest<{ website: ServerWebsiteDto } & TenantQuotaPayload>(
+    '/api/tenant/websites',
+    { method: 'POST', body: JSON.stringify(payload) }
+  );
+}
+
+export async function updateTenantWebsiteApi(
+  siteId: string,
+  payload: {
+    name?: string;
+    domain?: string;
+    themeId?: string;
+    status?: 'draft' | 'published';
+    categoryId?: string;
+    subCategoryId?: string;
+    description?: string;
+  }
+) {
+  return apiRequest<{ website: ServerWebsiteDto }>(
+    `/api/tenant/websites/${encodeURIComponent(siteId)}`,
+    { method: 'PUT', body: JSON.stringify(payload) }
+  );
+}
+
+export async function deleteTenantWebsiteApi(siteId: string) {
+  return apiRequest<{ deleted: boolean } & TenantQuotaPayload>(
+    `/api/tenant/websites/${encodeURIComponent(siteId)}`,
+    { method: 'DELETE' }
+  );
+}
+
 // --- Notifications ---
 export async function fetchNotifications(unreadOnly = false) {
   return apiRequest<{ unreadCount: number; items: NotificationItemDto[] }>(

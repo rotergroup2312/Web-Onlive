@@ -30,6 +30,19 @@ const TenantAuditLogsPage = lazy(() => import('../modules/saas/pages/TenantAudit
 const SecuritySettingsPage = lazy(() => import('../modules/saas/pages/SecuritySettingsPage'));
 const NotificationsPage = lazy(() => import('../modules/saas/pages/NotificationsPage'));
 
+// CRM: Lead Acquisition & Customer Journey Module
+const CrmLeadsPage = lazy(() => import('../modules/crm-journey/pages/CrmLeadsPage'));
+const CrmLeadDetailPage = lazy(() => import('../modules/crm-journey/pages/CrmLeadDetailPage'));
+const CrmTasksPage = lazy(() => import('../modules/crm-journey/pages/CrmTasksPage'));
+const CrmChannelsPage = lazy(() => import('../modules/crm-journey/pages/CrmChannelsPage'));
+const CrmJourneysPage = lazy(() => import('../modules/crm-journey/pages/CrmJourneysPage'));
+const CrmJourneyBuilderPage = lazy(() => import('../modules/crm-journey/pages/CrmJourneyBuilderPage'));
+const CrmSchedulesPage = lazy(() => import('../modules/crm-journey/pages/CrmSchedulesPage'));
+const CrmTemplatesPage = lazy(() => import('../modules/crm-journey/pages/CrmTemplatesPage'));
+const CrmQueuePage = lazy(() => import('../modules/crm-journey/pages/CrmQueuePage'));
+const CrmReportsPage = lazy(() => import('../modules/crm-journey/pages/CrmReportsPage'));
+const CrmCustomersAliasPage = lazy(() => import('../modules/customers/pages/CustomersPage'));
+
 function PageLoader() {
   return (
     <div className="flex flex-col gap-5 py-4">
@@ -248,6 +261,19 @@ export function AppRouter() {
               </LazyRoute>
             }
           />
+
+          {/* CRM: Lead Acquisition & Customer Journey */}
+          <Route path="/crm/leads" element={<LazyRoute><CrmLeadsPage /></LazyRoute>} />
+          <Route path="/crm/leads/:id" element={<LazyRoute><CrmLeadDetailPage /></LazyRoute>} />
+          <Route path="/crm/tasks" element={<LazyRoute><CrmTasksPage /></LazyRoute>} />
+          <Route path="/crm/channels" element={<LazyRoute><CrmChannelsPage /></LazyRoute>} />
+          <Route path="/crm/journeys" element={<LazyRoute><CrmJourneysPage /></LazyRoute>} />
+          <Route path="/crm/journeys/:id" element={<LazyRoute><CrmJourneyBuilderPage /></LazyRoute>} />
+          <Route path="/crm/schedules" element={<LazyRoute><CrmSchedulesPage /></LazyRoute>} />
+          <Route path="/crm/templates" element={<LazyRoute><CrmTemplatesPage /></LazyRoute>} />
+          <Route path="/crm/queue" element={<LazyRoute><CrmQueuePage /></LazyRoute>} />
+          <Route path="/crm/reports" element={<LazyRoute><CrmReportsPage /></LazyRoute>} />
+          <Route path="/crm/customers" element={<LazyRoute><CrmCustomersAliasPage /></LazyRoute>} />
 
           <Route path="/403" element={<ForbiddenPage />} />
           <Route path="*" element={<NotFoundPage />} />

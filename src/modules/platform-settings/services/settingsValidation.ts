@@ -2,11 +2,19 @@ import { z } from 'zod';
 import type {
   AiProviderConfig,
   AiProviderKey,
+  CrmKeyConfig,
+  CrmKeyProviderKey,
   PlatformProviderKey,
   PlatformSettingGroup,
   SmtpConfig,
   SqlConfig,
+  TelegramConfig,
 } from '../types';
+
+export const CRM_KEY_PROVIDER_KEYS: readonly CrmKeyProviderKey[] = [
+  'crm_pii_key',
+  'crm_pii_hmac_key',
+] as const;
 
 export const AI_PROVIDER_KEYS: readonly AiProviderKey[] = [
   'claude',
@@ -20,6 +28,8 @@ export const AI_PROVIDER_KEYS: readonly AiProviderKey[] = [
 export const ALL_PROVIDER_KEYS: readonly PlatformProviderKey[] = [
   'sql',
   'smtp',
+  ...CRM_KEY_PROVIDER_KEYS,
+  'telegram',
   ...AI_PROVIDER_KEYS,
 ] as const;
 
@@ -168,6 +178,15 @@ export const DEFAULT_SMTP_CONFIG: SmtpConfig = {
   notes: '',
 };
 
+export const DEFAULT_CRM_KEY_CONFIG: CrmKeyConfig = {
+  notes: '',
+};
+
+export const DEFAULT_TELEGRAM_CONFIG: TelegramConfig = {
+  defaultChatId: '',
+  notes: '',
+};
+
 export function getDefaultAiConfig(key: AiProviderKey): AiProviderConfig {
   const meta = AI_PROVIDER_METADATA[key];
   return {
@@ -184,7 +203,18 @@ export function getDefaultAiConfig(key: AiProviderKey): AiProviderConfig {
 export function getGroupForProvider(providerKey: PlatformProviderKey): PlatformSettingGroup {
   if (providerKey === 'sql') return 'sql';
   if (providerKey === 'smtp') return 'smtp';
+  if (
+    providerKey === 'crm_pii_key' ||
+    providerKey === 'crm_pii_hmac_key' ||
+    providerKey === 'telegram'
+  ) {
+    return 'crm';
+  }
   return 'ai';
+}
+
+export function isCrmKeyProviderKey(value: string): value is CrmKeyProviderKey {
+  return (CRM_KEY_PROVIDER_KEYS as readonly string[]).includes(value);
 }
 
 export function isValidProviderKey(value: string): value is PlatformProviderKey {
@@ -388,6 +418,25 @@ export function buildAiConfigSchema(providerKey: AiProviderKey) {
     });
 }
 
+export const crmKeyConfigSchema = z.object({
+  notes: z.string().trim().max(1000).default(''),
+});
+
+export const telegramConfigSchema = z
+  .object({
+    defaultChatId: z.string().trim().max(100).default(''),
+    notes: z.string().trim().max(1000).default(''),
+  })
+  .superRefine((data, ctx) => {
+    if (data.defaultChatId && !/^(-?\d+|@[a-zA-Z0-9_]{4,})$/.test(data.defaultChatId)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['defaultChatId'],
+        message: 'Chat ID rəqəm (məs. -1001234567890) və ya @kanal_adı formatında olmalıdır.',
+      });
+    }
+  });
+
 export const mutationEnvelopeSchema = z.object({
   enabled: z.boolean(),
   config: z.record(z.string(), z.unknown()),
@@ -397,12 +446,18 @@ export const mutationEnvelopeSchema = z.object({
 export function parseProviderConfig(
   providerKey: PlatformProviderKey,
   rawConfig: unknown
-): SqlConfig | SmtpConfig | AiProviderConfig {
+): SqlConfig | SmtpConfig | CrmKeyConfig | TelegramConfig | AiProviderConfig {
   if (providerKey === 'sql') {
     return sqlConfigSchema.parse(rawConfig);
   }
   if (providerKey === 'smtp') {
     return smtpConfigSchema.parse(rawConfig);
+  }
+  if (isCrmKeyProviderKey(providerKey)) {
+    return crmKeyConfigSchema.parse(rawConfig);
+  }
+  if (providerKey === 'telegram') {
+    return telegramConfigSchema.parse(rawConfig);
   }
   return buildAiConfigSchema(providerKey).parse(rawConfig);
 }

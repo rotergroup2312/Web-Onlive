@@ -36,8 +36,8 @@ function UsageRow({
   unit?: string;
   icon: typeof Users;
 }) {
-  const unlimited = max <= 0;
-  const pct = unlimited ? 0 : Math.min(100, Math.round((current / max) * 100));
+  const unlimited = max < 0;
+  const pct = unlimited ? 0 : max === 0 ? 100 : Math.min(100, Math.round((current / max) * 100));
   const overLimit = !unlimited && current >= max;
 
   return (

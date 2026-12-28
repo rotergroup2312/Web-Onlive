@@ -70,11 +70,7 @@ export const phase2Manifests: ModuleManifest[] = [
       entityLabel: 'Hesabat',
       permissionScope: 'analytics',
       categories: ['Trafik', 'Konversiya', 'Cihaz', 'Coğrafiya'],
-      seedItems: [
-        { id: 'an-1', title: 'Üzvi Axtarış Konversiyası (4.8%)', subtitle: 'Google / Yandex · Bakı və Abşeron', category: 'Konversiya', status: 'active', updatedAt: '2025-05-24T12:00:00Z' },
-        { id: 'an-2', title: 'Mobil Ziyarətçi Payı (74%)', subtitle: 'iOS 46% · Android 54%', category: 'Cihaz', status: 'completed', updatedAt: '2025-05-24T10:00:00Z' },
-        { id: 'an-3', title: 'Instagram Reklam Trafiki', subtitle: '8,720 sessiya · 2.9% alış', category: 'Trafik', status: 'active', updatedAt: '2025-05-23T18:00:00Z' },
-      ],
+      seedItems: [],
     }),
   },
   {
@@ -93,10 +89,7 @@ export const phase2Manifests: ModuleManifest[] = [
       entityLabel: 'Parametr',
       permissionScope: 'settings',
       categories: ['Ümumi', 'Təhlükəsizlik', 'İnteqrasiya'],
-      seedItems: [
-        { id: 'st-1', title: 'İki Mərhələli Təsdiq (2FA)', subtitle: 'Bütün inzibatçılar üçün məcburidir', category: 'Təhlükəsizlik', status: 'active', updatedAt: '2025-05-22T09:00:00Z' },
-        { id: 'st-2', title: 'e-Qaimə Vergi İnteqrasiyası', subtitle: 'Avtomatik faktura sinxronizasiyası', category: 'İnteqrasiya', status: 'active', updatedAt: '2025-05-20T14:30:00Z' },
-      ],
+      seedItems: [],
     }),
   },
 
@@ -117,10 +110,7 @@ export const phase2Manifests: ModuleManifest[] = [
       entityLabel: 'Şablon',
       permissionScope: 'site',
       categories: ['Sifariş', 'Çatdırılma', 'Dəstək'],
-      seedItems: [
-        { id: 'wa-1', title: 'Mərkəzi Filial Sifariş Xətti', subtitle: '+994 50 404 55 00 · Avtomatik səbət mətni', category: 'Sifariş', status: 'active', updatedAt: '2025-05-24T09:00:00Z' },
-        { id: 'wa-2', title: 'Kuryer Təsdiq Mesajı', subtitle: 'Sifariş yola çıxdıqda avtomatik göndərilir', category: 'Çatdırılma', status: 'active', updatedAt: '2025-05-21T16:10:00Z' },
-      ],
+      seedItems: [],
     }),
   },
   {
@@ -161,9 +151,7 @@ export const phase2Manifests: ModuleManifest[] = [
       entityLabel: 'Nüsxə',
       permissionScope: 'site',
       categories: ['İxrac', 'İdxal'],
-      seedItems: [
-        { id: 'ie-1', title: 'bakuelektronika-backup-2025-05.json', subtitle: 'Tam sayt + 12 blok sxemi · 142 KB', category: 'İxrac', status: 'completed', updatedAt: '2025-05-24T08:40:00Z' },
-      ],
+      seedItems: [],
     }),
   },
 
@@ -184,11 +172,7 @@ export const phase2Manifests: ModuleManifest[] = [
       entityLabel: 'Filial',
       permissionScope: 'erp',
       categories: ['Baş Ofis', 'Satış Filialı', 'Anbar'],
-      seedItems: [
-        { id: 'org-f1', title: 'Nizami Mərkəzi Filialı', subtitle: 'Nizami küç. 94, Bakı · 18 əməkdaş', category: 'Baş Ofis', status: 'active', updatedAt: '2025-05-24T09:00:00Z' },
-        { id: 'org-f2', title: '28 May Satış Salonu', subtitle: 'Azadlıq pr. 32 · 11 əməkdaş', category: 'Satış Filialı', status: 'active', updatedAt: '2025-05-21T13:15:00Z' },
-        { id: 'org-f3', title: 'Sumqayıt Logistika Anbarı', subtitle: 'Sənaye zonası, korpus 4', category: 'Anbar', status: 'active', updatedAt: '2025-05-19T11:00:00Z' },
-      ],
+      seedItems: [],
     }),
   },
   {
@@ -210,10 +194,7 @@ export const phase2Manifests: ModuleManifest[] = [
       permissionScope: 'erp',
       showAmount: true,
       categories: ['Əsas Yeməklər', 'İçkilər', 'Desertlər'],
-      seedItems: [
-        { id: 'mn-1', title: 'Qarışıq Pizza (Böyük)', subtitle: 'Mozzarella, sucuq, göbələk, zeytun', category: 'Əsas Yeməklər', status: 'active', amount: 24, updatedAt: '2025-05-24T11:00:00Z' },
-        { id: 'mn-2', title: 'Xüsusi Randevu Latte', subtitle: 'Karamele ətirli 350 ml', category: 'İçkilər', status: 'active', amount: 8, updatedAt: '2025-05-23T14:00:00Z' },
-      ],
+      seedItems: [],
     }),
   },
   {
@@ -265,10 +246,7 @@ export const phase2Manifests: ModuleManifest[] = [
       entityLabel: 'Qrafik',
       permissionScope: 'erp',
       categories: ['Həftəiçi', 'Həftəsonu', 'Bayram'],
-      seedItems: [
-        { id: 'wh-1', title: 'Bazar ertəsi – Cümə (09:00 – 20:00)', subtitle: 'Bütün Bakı filialları', category: 'Həftəiçi', status: 'active', updatedAt: '2025-05-20T10:00:00Z' },
-        { id: 'wh-2', title: 'Şənbə – Bazar (10:00 – 19:00)', subtitle: 'Satış salonları açıqdır', category: 'Həftəsonu', status: 'active', updatedAt: '2025-05-20T10:00:00Z' },
-      ],
+      seedItems: [],
     }),
   },
   {
@@ -298,10 +276,7 @@ export const phase2Manifests: ModuleManifest[] = [
       entityLabel: 'Müraciət',
       permissionScope: 'erp',
       categories: ['Qiymət Sorğusu', 'Texniki Dəstək', 'Əməkdaşlıq'],
-      seedItems: [
-        { id: 'iq-1', title: 'B2B Topdan Təchizat Sorğusu — AzərLogistika', subtitle: 'Cavab müddəti: 12 dəq', category: 'Qiymət Sorğusu', status: 'pending', updatedAt: '2025-05-24T13:10:00Z' },
-        { id: 'iq-2', title: 'Zəmanət Servis Müraciəti #SR-882', subtitle: 'Servis mərkəzinə yönləndirilib', category: 'Texniki Dəstək', status: 'active', updatedAt: '2025-05-24T09:45:00Z' },
-      ],
+      seedItems: [],
     }),
   },
   {
@@ -321,10 +296,7 @@ export const phase2Manifests: ModuleManifest[] = [
       entityLabel: 'İş Axını',
       permissionScope: 'erp',
       categories: ['Sifariş', 'CRM', 'Anbar'],
-      seedItems: [
-        { id: 'wf-1', title: 'Yeni Sifariş → WhatsApp + Faktura + Kuryer', subtitle: '3 addım · bu ay 148 icra', category: 'Sifariş', status: 'active', updatedAt: '2025-05-24T12:00:00Z' },
-        { id: 'wf-2', title: 'Kritik Stok (<5) → Təchizat Şöbəsinə Xəbərdarlıq', subtitle: '2 addım · avtomatik aktiv', category: 'Anbar', status: 'active', updatedAt: '2025-05-23T17:00:00Z' },
-      ],
+      seedItems: [],
     }),
   },
   {
@@ -343,10 +315,7 @@ export const phase2Manifests: ModuleManifest[] = [
       entityLabel: 'Tapşırıq',
       permissionScope: 'erp',
       categories: ['Satış', 'Texniki', 'Maliyyə'],
-      seedItems: [
-        { id: 'ts-1', title: 'AzərTech MMC müqaviləsini imzaya hazırla', subtitle: 'Məsul: Elvin Məmmədov · Son tarix: 25 May', category: 'Satış', status: 'pending', updatedAt: '2025-05-24T11:00:00Z' },
-        { id: 'ts-2', title: 'May ayı vergi bəyannaməsini yoxla', subtitle: 'Məsul: Maliyyə Şöbəsi', category: 'Maliyyə', status: 'active', updatedAt: '2025-05-23T16:30:00Z' },
-      ],
+      seedItems: [],
     }),
   },
   {
@@ -365,10 +334,7 @@ export const phase2Manifests: ModuleManifest[] = [
       entityLabel: 'Kanal',
       permissionScope: 'erp',
       categories: ['Ümumi', 'Satış', 'Servis'],
-      seedItems: [
-        { id: 'ch-1', title: '#satis-komandasi', subtitle: 'Son mesaj: Nigar — "Yeni təklif təsdiqləndi"', category: 'Satış', status: 'active', updatedAt: '2025-05-24T14:10:00Z' },
-        { id: 'ch-2', title: '#anbar-ve-logistika', subtitle: 'Son mesaj: Kuryer marşrutu yeniləndi', category: 'Servis', status: 'active', updatedAt: '2025-05-24T13:20:00Z' },
-      ],
+      seedItems: [],
     }),
   },
   {
@@ -389,10 +355,7 @@ export const phase2Manifests: ModuleManifest[] = [
       permissionScope: 'erp',
       showAmount: true,
       categories: ['Əmək Haqqı', 'Məzuniyyət', 'Davamiyyət'],
-      seedItems: [
-        { id: 'hr-1', title: 'Nigar Həsənova — Satış Meneceri', subtitle: 'Davamiyyət: 98% · İllik məzuniyyət qalığı: 14 gün', category: 'Əmək Haqqı', status: 'active', amount: 2600, updatedAt: '2025-05-24T09:00:00Z' },
-        { id: 'hr-2', title: 'Murad Əliyev — Baş Mühəndis', subtitle: 'Davamiyyət: 100% · Fərdi icazə aktivdir', category: 'Əmək Haqqı', status: 'active', amount: 3400, updatedAt: '2025-05-24T09:00:00Z' },
-      ],
+      seedItems: [],
     }),
   },
 
@@ -414,10 +377,7 @@ export const phase2Manifests: ModuleManifest[] = [
       permissionScope: 'crm',
       showAmount: true,
       categories: ['Veb Sayt', 'Instagram', 'Referal'],
-      seedItems: [
-        { id: 'ld-1', title: 'Bakı Medikal Klinika — ERP Sorğusu', subtitle: 'Əlaqə: Dr. Samir Rəhimov · +994 50 611 22 33', category: 'Veb Sayt', status: 'pending', amount: 6500, updatedAt: '2025-05-24T13:55:00Z' },
-        { id: 'ld-2', title: 'Gəncə Tekstil — Veb Vitrin', subtitle: 'Instagram reklamından daxil olub', category: 'Instagram', status: 'active', amount: 3100, updatedAt: '2025-05-24T11:20:00Z' },
-      ],
+      seedItems: [],
     }),
   },
   {
@@ -437,10 +397,7 @@ export const phase2Manifests: ModuleManifest[] = [
       permissionScope: 'crm',
       showAmount: true,
       categories: ['Yeni Müştəri', 'Genişlənmə', 'Yenilənmə'],
-      seedItems: [
-        { id: 'dl-1', title: 'AzərTech MMC — ERP + Anbar', subtitle: 'Mərhələ: Danışıqlar · 80% ehtimal', category: 'Yeni Müştəri', status: 'active', amount: 12500, updatedAt: '2025-05-24T12:40:00Z' },
-        { id: 'dl-2', title: 'Şərq Şirniyyat — Sayt + WhatsApp', subtitle: 'Müqavilə bağlandı', category: 'Yeni Müştəri', status: 'completed', amount: 3900, updatedAt: '2025-05-21T17:00:00Z' },
-      ],
+      seedItems: [],
     }),
   },
   {
@@ -459,10 +416,7 @@ export const phase2Manifests: ModuleManifest[] = [
       entityLabel: 'Əlaqə',
       permissionScope: 'crm',
       categories: ['Qərarverici', 'Texniki', 'Maliyyə'],
-      seedItems: [
-        { id: 'ct-1', title: 'Aysel Kərimova — İcraçı Direktor', subtitle: 'AzərTech MMC · Son zəng: bugün 11:30', category: 'Qərarverici', status: 'active', updatedAt: '2025-05-24T11:30:00Z' },
-        { id: 'ct-2', title: 'Rauf Əliyev — Təchizat Rəhbəri', subtitle: 'Xəzər İnşaat · Təklif göndərilib', category: 'Qərarverici', status: 'active', updatedAt: '2025-05-23T15:10:00Z' },
-      ],
+      seedItems: [],
     }),
   },
 
@@ -483,10 +437,7 @@ export const phase2Manifests: ModuleManifest[] = [
       entityLabel: 'Hesab',
       permissionScope: 'smm',
       categories: ['Instagram', 'Facebook', 'TikTok', 'LinkedIn'],
-      seedItems: [
-        { id: 'sa-1', title: '@bakuelektronika.az (Instagram Business)', subtitle: 'OAuth Aktiv · 42,800 izləyici', category: 'Instagram', status: 'active', updatedAt: '2025-05-24T10:00:00Z' },
-        { id: 'sa-2', title: 'Bakı Elektronika MMC (LinkedIn)', subtitle: 'OAuth Aktiv · 8,450 izləyici', category: 'LinkedIn', status: 'active', updatedAt: '2025-05-23T09:30:00Z' },
-      ],
+      seedItems: [],
     }),
   },
   {
@@ -506,10 +457,7 @@ export const phase2Manifests: ModuleManifest[] = [
       entityLabel: 'Paylaşım',
       permissionScope: 'smm',
       categories: ['Instagram Reels', 'Karusel', 'LinkedIn Məqalə'],
-      seedItems: [
-        { id: 'pp-1', title: 'Yaz Endirimləri — 20% Kampaniya Reels', subtitle: 'Planlaşdırılıb: 25 May, 18:00', category: 'Instagram Reels', status: 'pending', updatedAt: '2025-05-24T13:00:00Z' },
-        { id: 'pp-2', title: 'Bizneslər üçün Bulud ERP Üstünlükləri', subtitle: 'Yayımlandı: 23 May, 11:00', category: 'LinkedIn Məqalə', status: 'completed', updatedAt: '2025-05-23T11:00:00Z' },
-      ],
+      seedItems: [],
     }),
   },
   {
@@ -528,9 +476,7 @@ export const phase2Manifests: ModuleManifest[] = [
       entityLabel: 'Şablon',
       permissionScope: 'smm',
       categories: ['Məhsul Təqdimatı', 'Kampaniya', 'Təhsil'],
-      seedItems: [
-        { id: 'cl-1', title: 'Yeni Məhsul Buraxılışı Şablonu', subtitle: '#baki #texnologiya #webonlive', category: 'Məhsul Təqdimatı', status: 'active', updatedAt: '2025-05-22T14:00:00Z' },
-      ],
+      seedItems: [],
     }),
   },
   {
@@ -549,9 +495,7 @@ export const phase2Manifests: ModuleManifest[] = [
       entityLabel: 'Yayım',
       permissionScope: 'smm',
       categories: ['Növbədə', 'Yayımlandı'],
-      seedItems: [
-        { id: 'sq-1', title: 'Həftəsonu Flash Endirim Story (3 slayd)', subtitle: 'Sabah 10:00-da yayımlanacaq', category: 'Növbədə', status: 'pending', updatedAt: '2025-05-24T12:30:00Z' },
-      ],
+      seedItems: [],
     }),
   },
   {
@@ -570,9 +514,7 @@ export const phase2Manifests: ModuleManifest[] = [
       entityLabel: 'Metrika',
       permissionScope: 'smm',
       categories: ['Instagram', 'Facebook', 'TikTok'],
-      seedItems: [
-        { id: 'sma-1', title: 'Aylıq Ümumi Əhatə: 184,200 istifadəçi', subtitle: '+22.4% ötən aya nisbətən', category: 'Instagram', status: 'active', updatedAt: '2025-05-24T09:00:00Z' },
-      ],
+      seedItems: [],
     }),
   },
 
@@ -594,10 +536,7 @@ export const phase2Manifests: ModuleManifest[] = [
       permissionScope: 'sales',
       showAmount: true,
       categories: ['Meta Ads', 'Google Ads', 'E-poçt'],
-      seedItems: [
-        { id: 'cp-1', title: 'Yaz Endirimləri 2025 (ROI: 410%)', subtitle: '10,420 klik · 184 sifariş', category: 'Meta Ads', status: 'active', amount: 3200, updatedAt: '2025-05-24T12:00:00Z' },
-        { id: 'cp-2', title: 'Korporativ ERP Axtarış Kampaniyası (ROI: 520%)', subtitle: '3,850 klik · 42 B2B lid', category: 'Google Ads', status: 'active', amount: 1800, updatedAt: '2025-05-23T16:00:00Z' },
-      ],
+      seedItems: [],
     }),
   },
   {
@@ -616,10 +555,7 @@ export const phase2Manifests: ModuleManifest[] = [
       entityLabel: 'Promo Kod',
       permissionScope: 'sales',
       categories: ['Faiz Endirimi', 'Sabit Məbləğ', 'Pulsuz Çatdırılma'],
-      seedItems: [
-        { id: 'pc-1', title: 'BAKI15 — 15% Səbət Endirimi', subtitle: 'İstifadə: 84 / 200 · Bitmə: 30 İyun', category: 'Faiz Endirimi', status: 'active', updatedAt: '2025-05-24T10:00:00Z' },
-        { id: 'pc-2', title: 'VIP50 — 50 ₼ Korporativ Kupon', subtitle: 'İstifadə: 19 / 50', category: 'Sabit Məbləğ', status: 'active', updatedAt: '2025-05-22T14:00:00Z' },
-      ],
+      seedItems: [],
     }),
   },
   {
@@ -638,9 +574,7 @@ export const phase2Manifests: ModuleManifest[] = [
       entityLabel: 'Endirim',
       permissionScope: 'sales',
       categories: ['Kateqoriya', 'Toplu Alış', 'Mövsümi'],
-      seedItems: [
-        { id: 'ds-1', title: 'Aksesuarlar üzrə 2 al 1 ödə', subtitle: 'Aktiv · Bütün filiallar və veb sayt', category: 'Kateqoriya', status: 'active', updatedAt: '2025-05-23T11:00:00Z' },
-      ],
+      seedItems: [],
     }),
   },
 
@@ -661,11 +595,7 @@ export const phase2Manifests: ModuleManifest[] = [
       entityLabel: 'Sayt',
       permissionScope: 'superadmin',
       categories: ['Pro', 'Growth', 'Starter'],
-      seedItems: [
-        { id: 'ss-1', title: 'bakuelektronika.az', subtitle: 'Bakı Elektronika MMC · SSL Aktiv', category: 'Pro', status: 'active', updatedAt: '2025-05-24T14:00:00Z' },
-        { id: 'ss-2', title: 'b2b.bakuelektronika.az', subtitle: 'Bakı Elektronika MMC · SSL Aktiv', category: 'Pro', status: 'active', updatedAt: '2025-05-24T10:00:00Z' },
-        { id: 'ss-3', title: 'randevucafe.az', subtitle: 'Randevu Hospitality Group · SSL Aktiv', category: 'Growth', status: 'active', updatedAt: '2025-05-23T19:00:00Z' },
-      ],
+      seedItems: [],
     }),
   },
   {
@@ -684,11 +614,7 @@ export const phase2Manifests: ModuleManifest[] = [
       entityLabel: 'İstifadəçi',
       permissionScope: 'superadmin',
       categories: ['SuperAdmin', 'Admin', 'Manager', 'Employee'],
-      seedItems: [
-        { id: 'su-1', title: 'Elvin Məmmədov', subtitle: 'elvin@webonlive.az · Bakı Elektronika MMC', category: 'SuperAdmin', status: 'active', updatedAt: '2025-05-24T14:20:00Z' },
-        { id: 'su-2', title: 'Nigar Həsənova', subtitle: 'nigar@bakuelektronika.az · Satış Şöbəsi', category: 'Manager', status: 'active', updatedAt: '2025-05-24T12:15:00Z' },
-        { id: 'su-3', title: 'Murad Əliyev', subtitle: 'murad@bakuelektronika.az · İT Şöbəsi', category: 'Admin', status: 'active', updatedAt: '2025-05-23T18:00:00Z' },
-      ],
+      seedItems: [],
     }),
   },
   {

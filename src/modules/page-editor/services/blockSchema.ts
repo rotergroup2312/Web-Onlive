@@ -20,7 +20,7 @@ export const BLOCK_CATALOG: BlockDefinition[] = [
     defaultProps: {
       heading: '12 illik təcrübə və 14,000+ məmnun müştəri',
       subheading:
-        'Bakı Elektronika olaraq rəsmi tərəfdaşlıq, şəffaf qiymət siyasəti və peşəkar korporativ xidmət təqdim edirik.',
+        'Rəsmi tərəfdaşlıq, şəffaf qiymət siyasəti və peşəkar korporativ xidmət təqdim edirik.',
     },
   },
   {
@@ -88,7 +88,7 @@ export const BLOCK_CATALOG: BlockDefinition[] = [
       subheading: 'Tərəfdaş şirkətlərin real rəyləri',
       items: [
         {
-          title: 'Aysel Kərimova · AzərTech MMC',
+          title: 'Müştəri rəyi · Tərəfdaş Şirkət',
           detail: 'Sifarişlərimiz vaxtında çatdırıldı və ERP inteqrasiyası komandamızın işini ikiqat sürətləndirdi.',
         },
         {
@@ -127,7 +127,7 @@ export const BLOCK_CATALOG: BlockDefinition[] = [
     description: 'Ünvan, telefon və iş saatları',
     defaultProps: {
       heading: 'Bizimlə əlaqə',
-      subheading: 'Nizami küç. 94, Bakı · +994 12 404 55 00 · info@bakuelektronika.az',
+      subheading: 'Ünvan · +994 XX XXX XX XX · info@example.az',
     },
   },
   {
@@ -136,7 +136,7 @@ export const BLOCK_CATALOG: BlockDefinition[] = [
     description: 'Instagram, WhatsApp, LinkedIn bağlantıları',
     defaultProps: {
       heading: 'Bizi sosial şəbəkələrdə izləyin',
-      subheading: '@bakuelektronika.az · Yeni kampaniyalar və elanlar',
+      subheading: '@sirketiniz · Yeni kampaniyalar və elanlar',
     },
   },
   {
@@ -144,7 +144,7 @@ export const BLOCK_CATALOG: BlockDefinition[] = [
     label: 'Footer (Altlıq)',
     description: 'Müəllif hüquqları və əsas keçidlər',
     defaultProps: {
-      heading: '© 2025 Bakı Elektronika MMC',
+      heading: '© 2026 Şirkətiniz',
       subheading: 'Bütün hüquqlar qorunur · Web Onlive ilə hazırlanıb',
     },
   },

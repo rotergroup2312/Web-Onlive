@@ -18,64 +18,7 @@ export interface AuditLogEntry {
   details?: string;
 }
 
-const INITIAL_AUDIT_LOGS: AuditLogEntry[] = [
-  {
-    id: 'aud-101',
-    timestamp: '2025-05-24T13:50:00.000Z',
-    actorName: 'Elvin Məmmədov',
-    actorRole: 'SuperAdmin',
-    organizationId: 'org-baku-elektronika',
-    organizationName: 'Bakı Elektronika MMC',
-    websiteId: 'site-baku-main',
-    module: 'page-editor',
-    action: 'publish',
-    target: 'Ana Səhifə (Hero + Xidmətlər)',
-    severity: 'info',
-    details: 'Sayt dəyişiklikləri canlı mühitdə yayımlandı.',
-  },
-  {
-    id: 'aud-102',
-    timestamp: '2025-05-24T12:15:00.000Z',
-    actorName: 'Nigar Həsənova',
-    actorRole: 'Manager',
-    organizationId: 'org-baku-elektronika',
-    organizationName: 'Bakı Elektronika MMC',
-    websiteId: 'site-baku-main',
-    module: 'orders',
-    action: 'status_update',
-    target: 'Sifariş #WO-2048',
-    severity: 'info',
-    details: 'Status "İcrada" mərhələsindən "Tamamlandı" mərhələsinə keçirildi.',
-  },
-  {
-    id: 'aud-103',
-    timestamp: '2025-05-24T10:30:00.000Z',
-    actorName: 'Elvin Məmmədov',
-    actorRole: 'SuperAdmin',
-    organizationId: 'org-baku-elektronika',
-    organizationName: 'Bakı Elektronika MMC',
-    websiteId: 'site-baku-b2b',
-    module: 'customers',
-    action: 'create',
-    target: 'AzərTech MMC',
-    severity: 'info',
-    details: 'Yeni korporativ müştəri kartı yaradıldı.',
-  },
-  {
-    id: 'aud-104',
-    timestamp: '2025-05-23T17:40:00.000Z',
-    actorName: 'Elvin Məmmədov',
-    actorRole: 'SuperAdmin',
-    organizationId: 'org-randevu-group',
-    organizationName: 'Randevu Hospitality Group',
-    websiteId: 'site-randevu-cafe',
-    module: 'billing',
-    action: 'plan_change',
-    target: 'Growth Plan',
-    severity: 'warning',
-    details: 'Abunəlik planı yeniləndi.',
-  },
-];
+const INITIAL_AUDIT_LOGS: AuditLogEntry[] = [];
 
 interface AuditStoreState {
   logs: AuditLogEntry[];

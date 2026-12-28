@@ -151,6 +151,14 @@ test('full end-to-end SaaS RBAC, cross-tenant isolation, limits, lifecycle, 2FA,
     'admin:audit_logs:view',
     'crm:customers:view',
     'crm:customers:create',
+    'site:organizations:view',
+    'site:organizations:create',
+    'site:organizations:edit',
+    'site:organizations:delete',
+    'site:websites:view',
+    'site:websites:create',
+    'site:websites:edit',
+    'site:websites:delete',
   ];
   const createPlanRes = await api<{ plan: { id: string; code: string } }>(
     'POST',
@@ -441,6 +449,100 @@ test('full end-to-end SaaS RBAC, cross-tenant isolation, limits, lifecycle, 2FA,
   });
   assert.equal(createAfterDowngrade.status, 403);
   assert.equal(createAfterDowngrade.body.error, 'PLAN_LIMIT_REACHED');
+
+  // 9b. Organization & Website creation limits (maxOrganizations=2, maxWebsites=3)
+  const initialOrgsRes = await api<{
+    items: Array<{ id: string; websites: Array<{ id: string }> }>;
+    usage: { organizations: number; websites: number };
+    limits: { maxOrganizations: number; maxWebsites: number };
+  }>('GET', '/api/tenant/organizations', { token: adminAToken });
+  assert.equal(initialOrgsRes.status, 200);
+  const startOrgs = initialOrgsRes.body.usage.organizations;
+  const startSites = initialOrgsRes.body.usage.websites;
+  assert.equal(startOrgs, 1);
+
+  const org1 = await api<{ organization: { id: string; websites: Array<{ id: string }> } }>(
+    'POST',
+    '/api/tenant/organizations',
+    {
+      token: adminAToken,
+      body: {
+        name: 'Alpha Org 1',
+        city: 'Bakı',
+        createInitialWebsite: true,
+        initialSiteDomain: 'alpha1.az',
+      },
+    }
+  );
+  assert.equal(org1.status, 201, `org1 failed: ${JSON.stringify(org1.body)}`);
+  const org1Id = org1.body.organization.id;
+
+  // 3rd org exceeds maxOrganizations=2 -> 403 PLAN_LIMIT_REACHED
+  const orgOverLimit = await api<{ error?: string }>('POST', '/api/tenant/organizations', {
+    token: adminAToken,
+    body: { name: 'Alpha Org Over Limit', createInitialWebsite: false },
+  });
+  assert.equal(orgOverLimit.status, 403);
+  assert.equal(orgOverLimit.body.error, 'PLAN_LIMIT_REACHED');
+
+  // Fill remaining website quota up to maxWebsites=3
+  const usedSitesNow = startSites + 1;
+  const sitesToCreate = Math.max(0, 3 - usedSitesNow);
+  for (let i = 0; i < sitesToCreate; i++) {
+    const extraSite = await api<{ website: { id: string } }>('POST', '/api/tenant/websites', {
+      token: adminAToken,
+      body: { organizationId: org1Id, name: `alpha-extra-${i}.az`, domain: `alpha-extra-${i}.az` },
+    });
+    assert.equal(extraSite.status, 201);
+  }
+
+  // Next website exceeds maxWebsites=3 -> 403 PLAN_LIMIT_REACHED
+  const siteOverLimit = await api<{ error?: string }>('POST', '/api/tenant/websites', {
+    token: adminAToken,
+    body: { organizationId: org1Id, name: 'alpha-over.az', domain: 'alpha-over.az' },
+  });
+  assert.equal(siteOverLimit.status, 403);
+  assert.equal(siteOverLimit.body.error, 'PLAN_LIMIT_REACHED');
+
+  // Cross-tenant isolation: Admin B CANNOT create a website inside Admin A's organization or delete it
+  const crossSite = await api('POST', '/api/tenant/websites', {
+    token: adminBToken,
+    body: { organizationId: org1Id, name: 'evil.az', domain: 'evil.az' },
+  });
+  assert.equal(crossSite.status, 404);
+  assert.equal(
+    (await api('DELETE', `/api/tenant/organizations/${org1Id}`, { token: adminBToken })).status,
+    404
+  );
+
+  // Unlimited (-1) allows creating beyond previous caps immediately
+  const unlimitedRes = await api('PUT', `/api/superadmin/plans/${planId}`, {
+    token: superToken,
+    body: { maxOrganizations: -1, maxWebsites: -1 },
+  });
+  assert.equal(unlimitedRes.status, 200);
+  const orgUnlimited = await api<{ organization: { id: string } }>(
+    'POST',
+    '/api/tenant/organizations',
+    {
+      token: adminAToken,
+      body: { name: 'Alpha Org Unlimited', createInitialWebsite: true, initialSiteDomain: 'unl.az' },
+    }
+  );
+  assert.equal(orgUnlimited.status, 201);
+
+  // Set limits to 0 -> existing orgs remain, new creation blocked
+  const zeroRes = await api('PUT', `/api/superadmin/plans/${planId}`, {
+    token: superToken,
+    body: { maxOrganizations: 0, maxWebsites: 0 },
+  });
+  assert.equal(zeroRes.status, 200);
+  const blockedZero = await api<{ error?: string }>('POST', '/api/tenant/organizations', {
+    token: adminAToken,
+    body: { name: 'Blocked Zero', createInitialWebsite: false },
+  });
+  assert.equal(blockedZero.status, 403);
+  assert.equal(blockedZero.body.error, 'PLAN_LIMIT_REACHED');
 
   // 10. Expiration notifications (7/3/1 days idempotent), 7-day GRACE, and READ_ONLY mode
   const subA = await prisma.adminSubscription.findFirstOrThrow({

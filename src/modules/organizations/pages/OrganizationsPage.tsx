@@ -21,6 +21,13 @@ import {
   type OrganizationTenant,
   type WebsiteTenant,
 } from '../../../lib/store/useAuthStore';
+import type { PlanTier } from '../../../lib/rbac/types';
+import { fetchAuthMeApi } from '../../auth/services/authApi';
+import {
+  deleteTenantOrganizationApi,
+  deleteTenantWebsiteApi,
+  fetchTenantOrganizations,
+} from '../../saas/services/saasApi';
 import { useAudit } from '../../../lib/audit/useAudit';
 import { Can } from '../../../lib/rbac/usePermission';
 import { cn } from '../../../lib/utils/cn';
@@ -42,7 +49,11 @@ export default function OrganizationsPage() {
   const organizations = useAuthStore((s) => s.organizations);
   const activeOrgId = useAuthStore((s) => s.activeOrganizationId);
   const activeWebsiteId = useAuthStore((s) => s.activeWebsiteId);
+  const sessionToken = useAuthStore((s) => s.sessionToken);
+  const subscription = useAuthStore((s) => s.subscription);
   const setActiveTenant = useAuthStore((s) => s.setActiveTenant);
+  const setOrganizations = useAuthStore((s) => s.setOrganizations);
+  const setSaasContext = useAuthStore((s) => s.setSaasContext);
   const deleteOrganization = useAuthStore((s) => s.deleteOrganization);
   const deleteWebsite = useAuthStore((s) => s.deleteWebsite);
   const { logAction } = useAudit();
@@ -112,12 +123,54 @@ export default function OrganizationsPage() {
     setSiteModalOpen(true);
   };
 
-  const handleConfirmDeleteOrg = () => {
+  const syncAfterDelete = async () => {
+    try {
+      const [orgRes, me] = await Promise.all([
+        fetchTenantOrganizations(),
+        sessionToken ? fetchAuthMeApi(sessionToken).catch(() => null) : Promise.resolve(null),
+      ]);
+      setOrganizations(
+        orgRes.items.map((o) => ({
+          id: o.id,
+          name: o.name,
+          industry: o.industry,
+          categoryId: o.categoryId,
+          subCategoryId: o.subCategoryId,
+          plan: (o.plan === 'starter' || o.plan === 'growth' || o.plan === 'pro' || o.plan === 'enterprise'
+            ? o.plan
+            : 'starter') as PlanTier,
+          city: o.city,
+          description: o.description,
+          createdAt: o.createdAt,
+          websites: o.websites,
+        }))
+      );
+      if (me) {
+        setSaasContext({
+          tenantId: me.tenantId ?? null,
+          tenantName: me.tenantName ?? null,
+          tenantRoleName: me.tenantRoleName ?? null,
+          permissionsVersion: me.permissionsVersion,
+          twoFactorEnabled: me.twoFactorEnabled,
+          effectivePermissions: me.effectivePermissions ?? [],
+          deniedOverrideCodes: me.deniedOverrideCodes ?? [],
+          subscription: me.subscription ?? null,
+        });
+      }
+    } catch {
+      // Non-fatal
+    }
+  };
+
+  const handleConfirmDeleteOrg = async () => {
     if (!deleteOrgTarget) return;
-    const removed = deleteOrganization(deleteOrgTarget.id);
-    if (!removed) {
-      toast('Ən azı bir müəssisə aktiv qalmalıdır', 'warning');
-    } else {
+    try {
+      if (sessionToken) {
+        await deleteTenantOrganizationApi(deleteOrgTarget.id);
+        await syncAfterDelete();
+      } else {
+        deleteOrganization(deleteOrgTarget.id);
+      }
       logAction({
         module: 'organizations',
         action: 'delete',
@@ -125,21 +178,32 @@ export default function OrganizationsPage() {
         severity: 'warning',
       });
       toast(`"${deleteOrgTarget.name}" silindi`, 'info');
+    } catch (err) {
+      toast('Xəta', 'error', err instanceof Error ? err.message : 'Müəssisə silinmədi.');
     }
     setDeleteOrgTarget(null);
   };
 
-  const handleConfirmDeleteSite = () => {
+  const handleConfirmDeleteSite = async () => {
     if (!deleteSiteTarget) return;
-    deleteWebsite(deleteSiteTarget.org.id, deleteSiteTarget.site.id);
-    logAction({
-      module: 'my-website',
-      action: 'delete',
-      target: deleteSiteTarget.site.name,
-      details: `Müəssisə: ${deleteSiteTarget.org.name}`,
-      severity: 'warning',
-    });
-    toast(`"${deleteSiteTarget.site.name}" saytı silindi`, 'info');
+    try {
+      if (sessionToken) {
+        await deleteTenantWebsiteApi(deleteSiteTarget.site.id);
+        await syncAfterDelete();
+      } else {
+        deleteWebsite(deleteSiteTarget.org.id, deleteSiteTarget.site.id);
+      }
+      logAction({
+        module: 'my-website',
+        action: 'delete',
+        target: deleteSiteTarget.site.name,
+        details: `Müəssisə: ${deleteSiteTarget.org.name}`,
+        severity: 'warning',
+      });
+      toast(`"${deleteSiteTarget.site.name}" saytı silindi`, 'info');
+    } catch (err) {
+      toast('Xəta', 'error', err instanceof Error ? err.message : 'Sayt silinmədi.');
+    }
     setDeleteSiteTarget(null);
   };
 
@@ -179,6 +243,12 @@ export default function OrganizationsPage() {
             <span className="text-xs text-[var(--wo-text-muted)]">Cəmi müəssisə</span>
             <p className="text-2xl font-bold tabular-nums text-[var(--wo-text-primary)] mt-1">
               {organizations.length}
+              {subscription && (
+                <span className="text-sm font-medium text-[var(--wo-text-muted)]">
+                  {' '}
+                  / {subscription.limits.maxOrganizations < 0 ? 'Limitsiz' : subscription.limits.maxOrganizations}
+                </span>
+              )}
             </p>
           </div>
           <div className="w-11 h-11 rounded-2xl bg-[#FF4E00]/12 text-[#FF4E00] flex items-center justify-center shrink-0">
@@ -191,6 +261,12 @@ export default function OrganizationsPage() {
             <span className="text-xs text-[var(--wo-text-muted)]">Bağlı saytların sayı</span>
             <p className="text-2xl font-bold tabular-nums text-[var(--wo-text-primary)] mt-1">
               {totalSites}
+              {subscription && (
+                <span className="text-sm font-medium text-[var(--wo-text-muted)]">
+                  {' '}
+                  / {subscription.limits.maxWebsites < 0 ? 'Limitsiz' : subscription.limits.maxWebsites}
+                </span>
+              )}
             </p>
           </div>
           <div className="w-11 h-11 rounded-2xl bg-[#FF4E00]/12 text-[#FF4E00] flex items-center justify-center shrink-0">

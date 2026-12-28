@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   Bot,
   Database,
+  KeyRound,
   Lock,
   Mail,
   RefreshCw,
@@ -19,17 +20,20 @@ import {
 } from '../../../components/ui';
 import { useAuthStore } from '../../../lib/store/useAuthStore';
 import { AiProvidersPanel } from '../components/AiProvidersPanel';
+import { CrmSecuritySettingsPanel } from '../components/CrmSecuritySettingsPanel';
 import { SmtpSettingsPanel } from '../components/SmtpSettingsPanel';
 import { SqlSettingsPanel } from '../components/SqlSettingsPanel';
+import { TelegramSettingsPanel } from '../components/TelegramSettingsPanel';
 import { fetchPlatformSettings } from '../services/platformSettingsApi';
 import { AI_PROVIDER_KEYS } from '../services/settingsValidation';
 import type {
   AiProviderKey,
+  CrmKeyProviderKey,
   PlatformSettingRecordDto,
   PlatformSettingsOverviewDto,
 } from '../types';
 
-type ActiveSettingsTab = 'sql' | 'smtp' | 'ai';
+type ActiveSettingsTab = 'sql' | 'smtp' | 'crm' | 'ai';
 
 export default function PlatformSettingsPage() {
   const role = useAuthStore((s) => s.user.role);
@@ -122,6 +126,42 @@ export default function PlatformSettingsPage() {
     );
   };
 
+  const handleCrmKeyUpdated = (
+    updated: PlatformSettingRecordDto<CrmKeyProviderKey>
+  ) => {
+    setOverview((prev) =>
+      prev
+        ? {
+            ...prev,
+            settings: {
+              ...prev.settings,
+              crmPiiKey:
+                updated.providerKey === 'crm_pii_key'
+                  ? (updated as PlatformSettingRecordDto<'crm_pii_key'>)
+                  : prev.settings.crmPiiKey,
+              crmPiiHmacKey:
+                updated.providerKey === 'crm_pii_hmac_key'
+                  ? (updated as PlatformSettingRecordDto<'crm_pii_hmac_key'>)
+                  : prev.settings.crmPiiHmacKey,
+            },
+          }
+        : prev
+    );
+  };
+
+  const handleTelegramUpdated = (
+    updated: PlatformSettingRecordDto<'telegram'>
+  ) => {
+    setOverview((prev) =>
+      prev
+        ? {
+            ...prev,
+            settings: { ...prev.settings, telegram: updated },
+          }
+        : prev
+    );
+  };
+
   const handleAiUpdated = (
     updated: PlatformSettingRecordDto<AiProviderKey>
   ) => {
@@ -141,6 +181,14 @@ export default function PlatformSettingsPage() {
     );
   };
 
+  const crmConfiguredCount = overview
+    ? [
+        overview.settings.crmPiiKey.hasSecret,
+        overview.settings.crmPiiHmacKey.hasSecret,
+        overview.settings.telegram.hasSecret,
+      ].filter(Boolean).length
+    : 0;
+
   return (
     <div className="flex flex-col gap-6 pb-8">
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
@@ -155,7 +203,7 @@ export default function PlatformSettingsPage() {
             </Badge>
           </div>
           <p className="text-sm text-[var(--wo-text-muted)]">
-            SQL verilənlər bazası, SMTP e-poçt serveri və AI API açarlarının (Claude, Groq, Gemini, OpenAI, Grok, Local LLM) mərkəzi və şifrələnmiş idarəetməsi
+            SQL (SQLite / PostgreSQL / MySQL), SMTP, CRM şifrələmə açarları, Telegram Bot və AI API açarlarının mərkəzi idarəetməsi
           </p>
         </div>
 
@@ -263,13 +311,19 @@ export default function PlatformSettingsPage() {
           items={[
             {
               id: 'sql',
-              label: 'SQL Bazası',
+              label: 'SQL / MySQL',
               icon: <Database className="w-4 h-4" aria-hidden="true" />,
             },
             {
               id: 'smtp',
               label: 'SMTP (E-poçt)',
               icon: <Mail className="w-4 h-4" aria-hidden="true" />,
+            },
+            {
+              id: 'crm',
+              label: 'CRM & Telegram',
+              count: crmConfiguredCount > 0 ? crmConfiguredCount : undefined,
+              icon: <KeyRound className="w-4 h-4" aria-hidden="true" />,
             },
             {
               id: 'ai',
@@ -319,6 +373,19 @@ export default function PlatformSettingsPage() {
               record={overview.settings.smtp}
               onUpdated={handleSmtpUpdated}
             />
+          )}
+          {activeTab === 'crm' && (
+            <div className="flex flex-col gap-6">
+              <CrmSecuritySettingsPanel
+                crmPiiKey={overview.settings.crmPiiKey}
+                crmPiiHmacKey={overview.settings.crmPiiHmacKey}
+                onUpdated={handleCrmKeyUpdated}
+              />
+              <TelegramSettingsPanel
+                record={overview.settings.telegram}
+                onUpdated={handleTelegramUpdated}
+              />
+            </div>
           )}
           {activeTab === 'ai' && (
             <AiProvidersPanel

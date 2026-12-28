@@ -81,9 +81,32 @@ const SEED_CATALOG: SeedPermissionEntry[] = [
   ...buildEntries('erp', 'ERP', 'hr', 'İşçilər və Kadrlar', ['view', 'create', 'edit', 'delete', 'export', 'print']),
 
   // CRM
-  ...buildEntries('crm', 'CRM', 'customers', 'Müştərilər', ['view', 'create', 'edit', 'delete', 'export', 'print']),
+  ...buildEntries('crm', 'CRM', 'customers', 'Müştərilər', ['view', 'create', 'edit', 'delete', 'export', 'print'], [
+    { key: 'merge', label: 'Dublikatları birləşdirmək' },
+    { key: 'view_pii', label: 'Maskalanmamış telefon/e-poçta baxmaq' },
+    { key: 'manage_fields', label: 'Əlavə sahələri idarə etmək' },
+  ]),
+  ...buildEntries('crm', 'CRM', 'channels', 'Müştəri Kanalları', ['view', 'create', 'edit', 'delete'], [
+    { key: 'test_webhook', label: 'Test müraciəti göndərmək' },
+  ]),
+  ...buildEntries('crm', 'CRM', 'leads', 'Müraciətlər', ['view', 'create', 'edit', 'delete', 'export'], [
+    { key: 'reassign', label: 'Məsul əməkdaşı dəyişmək' },
+    { key: 'import', label: 'CSV/Excel import etmək' },
+    { key: 'view_pii', label: 'Maskalanmamış əlaqə məlumatına baxmaq' },
+  ]),
+  ...buildEntries('crm', 'CRM', 'journeys', 'Müştəri Yolu Konstruktoru', ['view', 'create', 'edit', 'delete'], [
+    { key: 'publish', label: 'Yolu aktivləşdirmək' },
+  ]),
   ...buildEntries('crm', 'CRM', 'pipeline', 'CRM Pipeline', ['view', 'create', 'edit', 'delete', 'approve', 'export']),
-  ...buildEntries('crm', 'CRM', 'tasks', 'Tapşırıqlar', ['view', 'create', 'edit', 'delete', 'approve']),
+  ...buildEntries('crm', 'CRM', 'tasks', 'Tapşırıqlar', ['view', 'create', 'edit', 'delete', 'approve'], [
+    { key: 'reassign', label: 'Tapşırığı yenidən təyin etmək' },
+  ]),
+  ...buildEntries('crm', 'CRM', 'schedules', 'İş Saatları və Bölgü', ['view', 'edit']),
+  ...buildEntries('crm', 'CRM', 'templates', 'Bildiriş Şablonları', ['view', 'create', 'edit', 'delete']),
+  ...buildEntries('crm', 'CRM', 'queue', 'İnteqrasiya Növbəsi', ['view'], [
+    { key: 'retry', label: 'Uğursuz sorğunu təkrarlamaq' },
+  ]),
+  ...buildEntries('crm', 'CRM', 'reports', 'CRM və SLA Hesabatları', ['view', 'export']),
 
   // SMM
   ...buildEntries('smm', 'SMM və Marketinq', 'campaigns', 'Kampaniyalar', ['view', 'create', 'edit', 'delete', 'approve', 'export']),
@@ -217,6 +240,27 @@ export async function ensureSaasCatalogAndPlansSeeded(): Promise<void> {
     await prisma.planPermission.createMany({
       data: [...starterLinks, ...growthLinks, ...proLinks],
     });
+  } else {
+    // Ensure newly added CRM permissions are available on system Growth/Pro plans
+    const crmPerms = await prisma.permissionCatalog.findMany({
+      where: { moduleKey: 'crm', isActive: true },
+    });
+    const systemPlans = await prisma.subscriptionPlan.findMany({
+      where: { isSystem: true, code: { in: ['growth', 'pro'] } },
+      include: { permissions: { select: { permissionId: true } } },
+    });
+    const missingLinks: Array<{ planId: string; permissionId: string }> = [];
+    for (const plan of systemPlans) {
+      const existing = new Set(plan.permissions.map((p) => p.permissionId));
+      for (const perm of crmPerms) {
+        if (!existing.has(perm.id)) {
+          missingLinks.push({ planId: plan.id, permissionId: perm.id });
+        }
+      }
+    }
+    if (missingLinks.length > 0) {
+      await prisma.planPermission.createMany({ data: missingLinks });
+    }
   }
 
   catalogSeeded = true;

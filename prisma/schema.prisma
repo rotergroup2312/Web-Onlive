@@ -735,3 +735,459 @@ model AuditLog {
   @@index([entityType, entityId])
 }
 
+// ============================================================================
+// CRM: Lead Acquisition, Customer Journey Builder, SLA Tasks & Notifications
+// ============================================================================
+
+model CrmChannelCategory {
+  id        String   @id @default(cuid())
+  tenantId  String
+  code      String
+  name      String
+  color     String   @default("#FF4E00")
+  sortOrder Int      @default(0)
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  channels CrmChannel[]
+  leads    CrmLead[]
+
+  @@unique([tenantId, code])
+  @@index([tenantId, sortOrder])
+}
+
+model CrmChannel {
+  id                String   @id @default(cuid())
+  tenantId          String
+  categoryId        String
+  channelKey        String
+  name              String
+  description       String   @default("")
+  adapterType       String   @default("manual")
+  connectionMode    String   @default("manual")
+  configJson        String   @default("{}")
+  webhookSecretEnc  String?
+  journeyId         String?
+  isActive          Boolean  @default(true)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  category       CrmChannelCategory       @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  journey        CrmJourney?              @relation(fields: [journeyId], references: [id], onDelete: SetNull)
+  assignmentRule CrmChannelAssignmentRule?
+  routeCursor    CrmChannelRouteCursor?
+  ingestJobs     CrmLeadIngestJob[]
+  leads          CrmLead[]
+
+  @@unique([tenantId, channelKey])
+  @@index([tenantId, isActive])
+  @@index([categoryId])
+  @@index([journeyId])
+}
+
+model CrmChannelAssignmentRule {
+  id               String   @id @default(cuid())
+  tenantId         String
+  channelId        String   @unique
+  strategy         String   @default("fixed")
+  fixedAssigneeId  String?
+  supervisorUserId String?
+  assigneePoolJson String   @default("[]")
+  respectSchedule  Boolean  @default(true)
+  respectLeave     Boolean  @default(true)
+  updatedAt        DateTime @updatedAt
+
+  channel CrmChannel @relation(fields: [channelId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+}
+
+model CrmChannelRouteCursor {
+  id                 String   @id @default(cuid())
+  channelId          String   @unique
+  lastIndex          Int      @default(-1)
+  lastAssignedUserId String?
+  updatedAt          DateTime @updatedAt
+
+  channel CrmChannel @relation(fields: [channelId], references: [id], onDelete: Cascade)
+}
+
+model CrmLeadIngestJob {
+  id             String    @id @default(cuid())
+  tenantId       String
+  channelId      String
+  idempotencyKey String
+  sourceType     String    @default("api")
+  rawPayloadJson String
+  headersJson    String    @default("{}")
+  signatureValid Boolean   @default(true)
+  status         String    @default("PENDING")
+  attempts       Int       @default(0)
+  maxAttempts    Int       @default(5)
+  nextRunAt      DateTime  @default(now())
+  lastError      String?
+  createdLeadId  String?
+  createdAt      DateTime  @default(now())
+  processedAt    DateTime?
+
+  channel CrmChannel @relation(fields: [channelId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, idempotencyKey])
+  @@index([status, nextRunAt])
+  @@index([tenantId, createdAt])
+  @@index([channelId])
+}
+
+model CrmCustomerFieldDef {
+  id          String   @id @default(cuid())
+  tenantId    String
+  fieldKey    String
+  label       String
+  fieldType   String   @default("text")
+  optionsJson String   @default("[]")
+  isRequired  Boolean  @default(false)
+  sortOrder   Int      @default(0)
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([tenantId, fieldKey])
+  @@index([tenantId, sortOrder])
+}
+
+model CrmCustomer {
+  id               String   @id @default(cuid())
+  tenantId         String
+  firstName        String   @default("")
+  lastName         String   @default("")
+  companyName      String   @default("")
+  phoneEncrypted   String?
+  phoneMasked      String   @default("")
+  phoneBlindIndex  String?
+  emailEncrypted   String?
+  emailMasked      String   @default("")
+  emailBlindIndex  String?
+  notes            String   @default("")
+  customFieldsJson String   @default("{}")
+  primaryChannelId String?
+  status           String   @default("ACTIVE")
+  mergedIntoId     String?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  attachments        CrmCustomerAttachment[]
+  leads              CrmLead[]
+  primaryProposals   CrmCustomerMergeProposal[] @relation("MergePrimary")
+  duplicateProposals CrmCustomerMergeProposal[] @relation("MergeDuplicate")
+
+  @@index([tenantId, phoneBlindIndex])
+  @@index([tenantId, emailBlindIndex])
+  @@index([tenantId, status])
+  @@index([tenantId, createdAt])
+}
+
+model CrmCustomerAttachment {
+  id               String   @id @default(cuid())
+  tenantId         String
+  customerId       String
+  fileName         String
+  mimeType         String
+  sizeBytes        Int
+  storagePath      String
+  uploadedByUserId String?
+  createdAt        DateTime @default(now())
+
+  customer CrmCustomer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, customerId])
+}
+
+model CrmCustomerMergeProposal {
+  id                  String    @id @default(cuid())
+  tenantId            String
+  primaryCustomerId   String
+  duplicateCustomerId String
+  leadId              String?
+  matchReason         String
+  diffJson            String    @default("{}")
+  status              String    @default("PENDING")
+  resolvedByUserId    String?
+  resolvedAt          DateTime?
+  createdAt           DateTime  @default(now())
+
+  primaryCustomer   CrmCustomer @relation("MergePrimary", fields: [primaryCustomerId], references: [id], onDelete: Cascade)
+  duplicateCustomer CrmCustomer @relation("MergeDuplicate", fields: [duplicateCustomerId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, status])
+}
+
+model CrmJourney {
+  id              String   @id @default(cuid())
+  tenantId        String
+  name            String
+  description     String   @default("")
+  activeVersionId String?
+  isActive        Boolean  @default(true)
+  createdByUserId String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  versions CrmJourneyVersion[]
+  channels CrmChannel[]
+  leads    CrmLead[]
+
+  @@index([tenantId, isActive])
+}
+
+model CrmJourneyVersion {
+  id                   String    @id @default(cuid())
+  tenantId             String
+  journeyId            String
+  versionNumber        Int
+  status               String    @default("DRAFT")
+  validationErrorsJson String    @default("[]")
+  publishedAt          DateTime?
+  publishedByUserId    String?
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+
+  journey         CrmJourney             @relation(fields: [journeyId], references: [id], onDelete: Cascade)
+  stages          CrmJourneyStage[]
+  transitions     CrmJourneyTransition[]
+  automationRules CrmAutomationRule[]
+  leads           CrmLead[]
+
+  @@unique([journeyId, versionNumber])
+  @@index([tenantId, status])
+}
+
+model CrmJourneyStage {
+  id                 String   @id @default(cuid())
+  tenantId           String
+  versionId          String
+  stageKey           String
+  title              String
+  stageType          String   @default("STEP")
+  assigneeType       String   @default("CHANNEL_RULE")
+  assigneeRefId      String?
+  slaMinutes         Int      @default(60)
+  requiredFieldsJson String   @default("[]")
+  outcomesJson       String   @default("[]")
+  positionX          Float    @default(0)
+  positionY          Float    @default(0)
+  sortOrder          Int      @default(0)
+
+  version         CrmJourneyVersion      @relation(fields: [versionId], references: [id], onDelete: Cascade)
+  outgoingEdges   CrmJourneyTransition[] @relation("TransitionFrom")
+  incomingEdges   CrmJourneyTransition[] @relation("TransitionTo")
+  automationRules CrmAutomationRule[]
+  leads           CrmLead[]
+  tasks           CrmWorkTask[]
+
+  @@unique([versionId, stageKey])
+  @@index([tenantId, versionId])
+}
+
+model CrmJourneyTransition {
+  id            String  @id @default(cuid())
+  tenantId      String
+  versionId     String
+  fromStageId   String
+  toStageId     String
+  label         String  @default("")
+  outcomeMatch  String  @default("")
+  conditionJson String  @default("{}")
+  priority      Int     @default(0)
+
+  version   CrmJourneyVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
+  fromStage CrmJourneyStage   @relation("TransitionFrom", fields: [fromStageId], references: [id], onDelete: Cascade)
+  toStage   CrmJourneyStage   @relation("TransitionTo", fields: [toStageId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, versionId])
+  @@index([fromStageId])
+}
+
+model CrmAutomationRule {
+  id               String   @id @default(cuid())
+  tenantId         String
+  versionId        String
+  stageId          String?
+  name             String
+  triggerEvent     String
+  conditionJson    String   @default("{}")
+  actionType       String
+  actionConfigJson String   @default("{}")
+  isActive         Boolean  @default(true)
+  sortOrder        Int      @default(0)
+  createdAt        DateTime @default(now())
+
+  version CrmJourneyVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
+  stage   CrmJourneyStage?  @relation(fields: [stageId], references: [id], onDelete: SetNull)
+
+  @@index([tenantId, versionId])
+  @@index([triggerEvent])
+}
+
+model CrmLead {
+  id               String    @id @default(cuid())
+  tenantId         String
+  leadCode         String
+  customerId       String
+  channelId        String
+  categoryId       String
+  journeyId        String?
+  journeyVersionId String?
+  currentStageId   String?
+  assignedUserId   String?
+  supervisorUserId String?
+  status           String    @default("NEW")
+  lossReason       String?
+  estimatedValue   Float     @default(0)
+  currency         String    @default("AZN")
+  summary          String    @default("")
+  payloadJson      String    @default("{}")
+  customFieldsJson String    @default("{}")
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+  closedAt         DateTime?
+
+  customer       CrmCustomer          @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  channel        CrmChannel           @relation(fields: [channelId], references: [id], onDelete: Restrict)
+  category       CrmChannelCategory   @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  journey        CrmJourney?          @relation(fields: [journeyId], references: [id], onDelete: SetNull)
+  journeyVersion CrmJourneyVersion?   @relation(fields: [journeyVersionId], references: [id], onDelete: SetNull)
+  currentStage   CrmJourneyStage?     @relation(fields: [currentStageId], references: [id], onDelete: SetNull)
+  stageHistory   CrmLeadStageHistory[]
+  tasks          CrmWorkTask[]
+
+  @@unique([tenantId, leadCode])
+  @@index([tenantId, status, createdAt])
+  @@index([tenantId, channelId])
+  @@index([tenantId, categoryId])
+  @@index([tenantId, assignedUserId])
+  @@index([customerId])
+}
+
+model CrmLeadStageHistory {
+  id              String   @id @default(cuid())
+  tenantId        String
+  leadId          String
+  fromStageId     String?
+  toStageId       String?
+  fromStageTitle  String   @default("")
+  toStageTitle    String   @default("")
+  outcome         String   @default("")
+  changedByUserId String?
+  reason          String   @default("")
+  createdAt       DateTime @default(now())
+
+  lead CrmLead @relation(fields: [leadId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, leadId, createdAt])
+}
+
+model CrmEmployeeSchedule {
+  id               String    @id @default(cuid())
+  tenantId         String
+  userId           String?
+  timezone         String    @default("Asia/Baku")
+  weeklyHoursJson  String    @default("{}")
+  leaveFrom        DateTime?
+  leaveTo          DateTime?
+  isOnLeave        Boolean   @default(false)
+  substituteUserId String?
+  maxActiveLeads   Int       @default(50)
+  updatedAt        DateTime  @updatedAt
+
+  @@index([tenantId, userId])
+}
+
+model CrmWorkTask {
+  id               String    @id @default(cuid())
+  tenantId         String
+  leadId           String
+  stageId          String?
+  assignedUserId   String?
+  supervisorUserId String?
+  title            String
+  description      String    @default("")
+  status           String    @default("OPEN")
+  dueAt            DateTime?
+  outcome          String?
+  workNote         String?
+  comment          String?
+  createdAt        DateTime  @default(now())
+  assignedAt       DateTime?
+  notifiedAt       DateTime?
+  deliveredAt      DateTime?
+  firstViewedAt    DateTime?
+  startedAt        DateTime?
+  completedAt      DateTime?
+  reactionSeconds  Int?
+  executionSeconds Int?
+  delaySeconds     Int?
+  isEscalated      Boolean   @default(false)
+  reminderSentAt   DateTime?
+
+  lead     CrmLead                @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  stage    CrmJourneyStage?       @relation(fields: [stageId], references: [id], onDelete: SetNull)
+  timeline CrmTaskTimelineEvent[]
+
+  @@index([tenantId, assignedUserId, status])
+  @@index([status, dueAt])
+  @@index([leadId])
+}
+
+model CrmTaskTimelineEvent {
+  id          String   @id @default(cuid())
+  tenantId    String
+  taskId      String
+  eventType   String
+  actorUserId String?
+  metaJson    String   @default("{}")
+  occurredAt  DateTime @default(now())
+
+  task CrmWorkTask @relation(fields: [taskId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, taskId, occurredAt])
+}
+
+model CrmNotificationTemplate {
+  id           String   @id @default(cuid())
+  tenantId     String
+  templateKey  String
+  channel      String
+  subject      String   @default("")
+  bodyTemplate String
+  isActive     Boolean  @default(true)
+  updatedAt    DateTime @updatedAt
+
+  deliveries CrmNotificationDelivery[]
+
+  @@unique([tenantId, templateKey, channel])
+  @@index([tenantId])
+}
+
+model CrmNotificationDelivery {
+  id                String    @id @default(cuid())
+  tenantId          String
+  taskId            String?
+  leadId            String?
+  recipientUserId   String?
+  templateId        String?
+  channel           String
+  status            String    @default("QUEUED")
+  providerMessageId String?
+  errorMessage      String?
+  sentAt            DateTime?
+  deliveredAt       DateTime?
+  createdAt         DateTime  @default(now())
+
+  template CrmNotificationTemplate? @relation(fields: [templateId], references: [id], onDelete: SetNull)
+
+  @@index([tenantId, createdAt])
+  @@index([taskId])
+}
+
+

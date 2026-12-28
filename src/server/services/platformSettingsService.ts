@@ -10,15 +10,22 @@ import {
   isPersistentVaultKeyConfigured,
 } from '../security/secretsVault';
 import {
+  selfTestCrmKey,
+  setCrmRuntimeKeyOverrides,
+} from './crm/piiCrypto';
+import {
   AI_PROVIDER_KEYS,
   AI_PROVIDER_METADATA,
   ALL_PROVIDER_KEYS,
+  DEFAULT_CRM_KEY_CONFIG,
   DEFAULT_SMTP_CONFIG,
   DEFAULT_SQL_CONFIG,
+  DEFAULT_TELEGRAM_CONFIG,
   getDefaultAiConfig,
   getGroupForProvider,
   isAiProviderKey,
   isBlockedMetadataHost,
+  isCrmKeyProviderKey,
   isValidProviderKey,
   mutationEnvelopeSchema,
   parseProviderConfig,
@@ -27,6 +34,7 @@ import {
 import type {
   AiProviderConfig,
   AiProviderKey,
+  CrmKeyProviderKey,
   PlatformProviderKey,
   PlatformSettingRecordDto,
   PlatformSettingsOverviewDto,
@@ -34,6 +42,7 @@ import type {
   ProviderConfigMap,
   SmtpConfig,
   SqlConfig,
+  TelegramConfig,
   TestStatus,
 } from '../../modules/platform-settings/types';
 
@@ -55,7 +64,40 @@ function getDefaultConfigForProvider<K extends PlatformProviderKey>(
 ): ProviderConfigMap[K] {
   if (providerKey === 'sql') return DEFAULT_SQL_CONFIG as ProviderConfigMap[K];
   if (providerKey === 'smtp') return DEFAULT_SMTP_CONFIG as ProviderConfigMap[K];
+  if (isCrmKeyProviderKey(providerKey)) {
+    return DEFAULT_CRM_KEY_CONFIG as ProviderConfigMap[K];
+  }
+  if (providerKey === 'telegram') {
+    return DEFAULT_TELEGRAM_CONFIG as ProviderConfigMap[K];
+  }
   return getDefaultAiConfig(providerKey as AiProviderKey) as ProviderConfigMap[K];
+}
+
+export async function loadCrmRuntimeSettingsFromDb(): Promise<void> {
+  try {
+    const rows = await prisma.platformIntegrationSetting.findMany({
+      where: { providerKey: { in: ['crm_pii_key', 'crm_pii_hmac_key'] } },
+    });
+    const byKey = new Map(rows.map((r) => [r.providerKey, r]));
+    const encRow = byKey.get('crm_pii_key');
+    const hmacRow = byKey.get('crm_pii_hmac_key');
+
+    const encVal =
+      encRow && encRow.enabled && encRow.encryptedSecret
+        ? decryptSecret(encRow.encryptedSecret)
+        : null;
+    const hmacVal =
+      hmacRow && hmacRow.enabled && hmacRow.encryptedSecret
+        ? decryptSecret(hmacRow.encryptedSecret)
+        : null;
+
+    setCrmRuntimeKeyOverrides({
+      encryptionKey: encVal,
+      hmacKey: hmacVal,
+    });
+  } catch {
+    // Keep env/fallback keys intact if DB row cannot be loaded yet
+  }
 }
 
 function toDto<K extends PlatformProviderKey>(
@@ -148,6 +190,9 @@ export async function getPlatformSettingsOverview(
     settings: {
       sql: toDto('sql', byKey.get('sql')),
       smtp: toDto('smtp', byKey.get('smtp')),
+      crmPiiKey: toDto('crm_pii_key', byKey.get('crm_pii_key')),
+      crmPiiHmacKey: toDto('crm_pii_hmac_key', byKey.get('crm_pii_hmac_key')),
+      telegram: toDto('telegram', byKey.get('telegram')),
       ai,
     },
   };
@@ -185,6 +230,29 @@ export async function savePlatformSetting(
     ? buildSecretHint(incomingSecret)
     : existing?.secretHint ?? null;
 
+  // Enforce minimum key length for CRM encryption / HMAC keys
+  if (incomingSecret && isCrmKeyProviderKey(rawProviderKey) && incomingSecret.length < 16) {
+    throw new HttpApiError(
+      422,
+      'CRM_KEY_TOO_SHORT',
+      'CRM şifrələmə və HMAC açarları minimum 16 simvol uzunluğunda olmalıdır (32+ simvol tövsiyə olunur).'
+    );
+  }
+  if (envelope.enabled && isCrmKeyProviderKey(rawProviderKey) && !nextEncryptedSecret) {
+    throw new HttpApiError(
+      422,
+      'API_KEY_REQUIRED',
+      'Bu açarı admin paneldən aktivləşdirmək üçün açar dəyərini daxil edin və ya generasiya edin.'
+    );
+  }
+  if (envelope.enabled && rawProviderKey === 'telegram' && !nextEncryptedSecret) {
+    throw new HttpApiError(
+      422,
+      'API_KEY_REQUIRED',
+      'Telegram inteqrasiyasını aktivləşdirmək üçün TELEGRAM_BOT_TOKEN daxil edilməlidir.'
+    );
+  }
+
   // Enforce required API key hint for cloud AI only when explicitly enabling without any saved key
   if (envelope.enabled && isAiProviderKey(rawProviderKey)) {
     const meta = AI_PROVIDER_METADATA[rawProviderKey];
@@ -219,6 +287,10 @@ export async function savePlatformSetting(
     },
   });
 
+  if (isCrmKeyProviderKey(rawProviderKey)) {
+    await loadCrmRuntimeSettingsFromDb();
+  }
+
   await recordAudit(
     ctx,
     'PLATFORM_SETTING_UPDATED',
@@ -252,14 +324,22 @@ export async function clearPlatformSettingSecret(
     data: {
       encryptedSecret: null,
       secretHint: null,
-      enabled: isAiProviderKey(rawProviderKey) && AI_PROVIDER_METADATA[rawProviderKey].requiresApiKey
-        ? false
-        : existing.enabled,
+      enabled:
+        (isAiProviderKey(rawProviderKey) &&
+          AI_PROVIDER_METADATA[rawProviderKey].requiresApiKey) ||
+        isCrmKeyProviderKey(rawProviderKey) ||
+        rawProviderKey === 'telegram'
+          ? false
+          : existing.enabled,
       lastTestStatus: 'UNTESTED',
       lastTestMessage: 'Saxlanılmış gizli açar silindi.',
       updatedBy: ctx.actorName,
     },
   });
+
+  if (isCrmKeyProviderKey(rawProviderKey)) {
+    await loadCrmRuntimeSettingsFromDb();
+  }
 
   await recordAudit(
     ctx,
@@ -476,6 +556,75 @@ async function testAiConfig(
   };
 }
 
+async function testCrmKeyConfig(
+  providerKey: CrmKeyProviderKey,
+  secret: string | null
+): Promise<{ ok: boolean; message: string }> {
+  if (!secret || !secret.trim()) {
+    return {
+      ok: false,
+      message: `${providerKey === 'crm_pii_key' ? 'CRM_PII_KEY' : 'CRM_PII_HMAC_KEY'} daxil edilməyib.`,
+    };
+  }
+  return selfTestCrmKey(providerKey === 'crm_pii_key' ? 'enc' : 'hmac', secret);
+}
+
+async function testTelegramConfig(
+  config: TelegramConfig,
+  token: string | null
+): Promise<{ ok: boolean; message: string }> {
+  const cleanToken = token?.trim() || '';
+  if (!cleanToken) {
+    return {
+      ok: false,
+      message: 'TELEGRAM_BOT_TOKEN tapılmadı. Əvvəlcə tokeni daxil edin və ya saxlayın.',
+    };
+  }
+  if (!/^\d{6,15}:[A-Za-z0-9_-]{20,}$/.test(cleanToken)) {
+    return {
+      ok: false,
+      message: 'Telegram Bot Token formatı yanlışdır (məs. 123456789:ABCdef...).',
+    };
+  }
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 6000);
+  try {
+    const res = await fetch(`https://api.telegram.org/bot${cleanToken}/getMe`, {
+      method: 'GET',
+      redirect: 'error',
+      signal: controller.signal,
+    });
+    const data = (await res.json().catch(() => ({}))) as {
+      ok?: boolean;
+      result?: { username?: string; first_name?: string };
+      description?: string;
+    };
+    if (!res.ok || !data.ok) {
+      return {
+        ok: false,
+        message: `Telegram API xətası: ${data.description || `HTTP ${res.status}`}.`,
+      };
+    }
+    const botHandle = data.result?.username
+      ? `@${data.result.username}`
+      : data.result?.first_name || 'Bot';
+    const chatSuffix = config.defaultChatId
+      ? ` Standart Chat ID: ${config.defaultChatId}.`
+      : ' Qeyd: Standart Chat ID hələ təyin edilməyib.';
+    return {
+      ok: true,
+      message: `Telegram bot aktivdir (${botHandle}).${chatSuffix}`,
+    };
+  } catch (err) {
+    if (err instanceof Error && err.name === 'AbortError') {
+      return { ok: false, message: 'Telegram API sorğusunun vaxtı bitdi (timeout).' };
+    }
+    return { ok: false, message: 'Telegram API serverinə qoşulmaq mümkün olmadı.' };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export async function testPlatformSetting(
   ctx: TenantRequestContext,
   rawProviderKey: string,
@@ -508,6 +657,10 @@ export async function testPlatformSetting(
     outcome = await testSqlConfig(validatedConfig as SqlConfig);
   } else if (rawProviderKey === 'smtp') {
     outcome = await testSmtpConfig(validatedConfig as SmtpConfig);
+  } else if (isCrmKeyProviderKey(rawProviderKey)) {
+    outcome = await testCrmKeyConfig(rawProviderKey, secretToUse);
+  } else if (rawProviderKey === 'telegram') {
+    outcome = await testTelegramConfig(validatedConfig as TelegramConfig, secretToUse);
   } else {
     outcome = await testAiConfig(
       rawProviderKey as AiProviderKey,

@@ -256,8 +256,21 @@ export function checkPlanLimit(
   max: number,
   delta = 1
 ): PlanLimitCheckResult {
-  const safeMax = Math.max(0, max);
   const safeCurrent = Math.max(0, current);
+
+  // Negative max (-1) means unlimited
+  if (max < 0) {
+    return {
+      allowed: true,
+      code: 'OK',
+      resource,
+      current: safeCurrent,
+      max: -1,
+      message: 'OK',
+    };
+  }
+
+  const safeMax = Math.max(0, max);
   const nextTotal = safeCurrent + Math.max(0, delta);
 
   if (nextTotal > safeMax) {
@@ -268,7 +281,10 @@ export function checkPlanLimit(
       resource,
       current: safeCurrent,
       max: safeMax,
-      message: `Plan üzrə maksimum ${label} limitinə çatmısınız (${safeCurrent} / ${safeMax}). Yeni qeyd əlavə etmək üçün planı yeniləyin.`,
+      message:
+        safeMax === 0
+          ? `Bu abunəlik planında ${label} yaratmağa icazə verilmir (limit: 0).`
+          : `Plan üzrə maksimum ${label} limitinə çatmısınız (${safeCurrent} / ${safeMax}). Yeni qeyd əlavə etmək üçün planı yeniləyin.`,
     };
   }
 

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Globe } from 'lucide-react';
+import { AlertCircle, Globe } from 'lucide-react';
 import {
   DEFAULT_CATEGORY_ID,
   DEFAULT_SUBCATEGORY_ID,
@@ -10,6 +10,12 @@ import {
   useAuthStore,
   type WebsiteTenant,
 } from '../../lib/store/useAuthStore';
+import type { PlanTier } from '../../lib/rbac/types';
+import { fetchAuthMeApi } from '../../modules/auth/services/authApi';
+import {
+  createTenantWebsiteApi,
+  fetchTenantOrganizations,
+} from '../../modules/saas/services/saasApi';
 import { useAudit } from '../../lib/audit/useAudit';
 import { Button, Checkbox, Input, Modal, Select, Textarea, toast } from '../ui';
 import { SiteCategoryPicker } from './SiteCategoryPicker';
@@ -33,15 +39,24 @@ export interface CreateWebsiteModalProps {
   onCreated?: (site: WebsiteTenant) => void;
 }
 
+function fmtLimit(max: number) {
+  return max < 0 ? 'Limitsiz' : String(max);
+}
+
 export function CreateWebsiteModal({
   open,
   onClose,
   defaultOrganizationId,
   onCreated,
 }: CreateWebsiteModalProps) {
+  const userRole = useAuthStore((s) => s.user.role);
+  const sessionToken = useAuthStore((s) => s.sessionToken);
+  const subscription = useAuthStore((s) => s.subscription);
   const organizations = useAuthStore((s) => s.organizations);
   const activeOrganizationId = useAuthStore((s) => s.activeOrganizationId);
-  const createWebsite = useAuthStore((s) => s.createWebsite);
+  const setOrganizations = useAuthStore((s) => s.setOrganizations);
+  const setSaasContext = useAuthStore((s) => s.setSaasContext);
+  const createWebsiteLocal = useAuthStore((s) => s.createWebsite);
   const { logAction } = useAudit();
 
   const [organizationId, setOrganizationId] = useState(
@@ -56,7 +71,14 @@ export function CreateWebsiteModal({
   const [subCategoryId, setSubCategoryId] = useState<string>(DEFAULT_SUBCATEGORY_ID);
   const [description, setDescription] = useState('');
   const [switchToNew, setSwitchToNew] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
+
+  const isSuperAdmin = userRole === 'SuperAdmin';
+  const siteLimit = subscription?.limits.maxWebsites ?? null;
+  const siteUsed = subscription?.usage.websites ?? 0;
+  const siteLimitReached =
+    !isSuperAdmin && siteLimit !== null && siteLimit >= 0 && siteUsed >= siteLimit;
 
   useEffect(() => {
     if (!open) return;
@@ -92,8 +114,9 @@ export function CreateWebsiteModal({
     }
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setError('');
     if (!organizationId) {
       setError('Saytın bağlı olacağı müəssisə seçilməlidir');
       return;
@@ -102,34 +125,101 @@ export function CreateWebsiteModal({
       setError('Sayt adı və ya domen daxil edilməlidir');
       return;
     }
+    if (siteLimitReached) {
+      setError(
+        siteLimit === 0
+          ? 'Bu abunəlik planında sayt yaratmağa icazə verilmir (limit: 0).'
+          : `Plan üzrə maksimum sayt limitinə çatmısınız (${siteUsed} / ${siteLimit}).`
+      );
+      return;
+    }
 
     const parentOrg = organizations.find((o) => o.id === organizationId);
-    const created = createWebsite({
-      organizationId,
-      name: name.trim() || normalizeDomainSlug(domain).name,
-      domain: domain.trim() || name.trim(),
-      themeId,
-      status,
-      categoryId,
-      subCategoryId,
-      description: description.trim(),
-      switchToNew,
-    });
+    setSubmitting(true);
+    try {
+      if (sessionToken) {
+        const res = await createTenantWebsiteApi({
+          organizationId,
+          name: name.trim() || normalizeDomainSlug(domain).name,
+          domain: domain.trim() || name.trim(),
+          themeId,
+          status,
+          categoryId,
+          subCategoryId,
+          description: description.trim(),
+        });
 
-    if (!created) return;
+        const [orgRes, me] = await Promise.all([
+          fetchTenantOrganizations(),
+          fetchAuthMeApi(sessionToken).catch(() => null),
+        ]);
+        setOrganizations(
+          orgRes.items.map((o) => ({
+            id: o.id,
+            name: o.name,
+            industry: o.industry,
+            categoryId: o.categoryId,
+            subCategoryId: o.subCategoryId,
+            plan: (o.plan === 'starter' || o.plan === 'growth' || o.plan === 'pro' || o.plan === 'enterprise'
+              ? o.plan
+              : 'starter') as PlanTier,
+            city: o.city,
+            description: o.description,
+            createdAt: o.createdAt,
+            websites: o.websites,
+          })),
+          switchToNew ? { organizationId, websiteId: res.website.id } : undefined
+        );
+        if (me) {
+          setSaasContext({
+            tenantId: me.tenantId ?? null,
+            tenantName: me.tenantName ?? null,
+            tenantRoleName: me.tenantRoleName ?? null,
+            permissionsVersion: me.permissionsVersion,
+            twoFactorEnabled: me.twoFactorEnabled,
+            effectivePermissions: me.effectivePermissions ?? [],
+            deniedOverrideCodes: me.deniedOverrideCodes ?? [],
+            subscription: me.subscription ?? null,
+          });
+        }
 
-    logAction({
-      module: 'my-website',
-      action: 'create',
-      target: created.name,
-      details: `Müəssisə: ${parentOrg?.name ?? organizationId} · Kateqoriya: ${getCategoryLabel(
+        toast(`"${res.website.name}" saytı "${parentOrg?.name ?? ''}" müəssisəsinə əlavə edildi`, 'success');
+        onCreated?.(res.website);
+        onClose();
+        return;
+      }
+
+      const created = createWebsiteLocal({
+        organizationId,
+        name: name.trim() || normalizeDomainSlug(domain).name,
+        domain: domain.trim() || name.trim(),
+        themeId,
+        status,
         categoryId,
-        subCategoryId
-      )}`,
-    });
-    toast(`"${created.name}" saytı "${parentOrg?.name}" müəssisəsinə əlavə edildi`, 'success');
-    onCreated?.(created);
-    onClose();
+        subCategoryId,
+        description: description.trim(),
+        switchToNew,
+      });
+
+      if (!created) return;
+
+      logAction({
+        module: 'my-website',
+        action: 'create',
+        target: created.name,
+        details: `Müəssisə: ${parentOrg?.name ?? organizationId} · Kateqoriya: ${getCategoryLabel(
+          categoryId,
+          subCategoryId
+        )}`,
+      });
+      toast(`"${created.name}" saytı "${parentOrg?.name}" müəssisəsinə əlavə edildi`, 'success');
+      onCreated?.(created);
+      onClose();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Sayt yaradılarkən xəta baş verdi.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -138,13 +228,18 @@ export function CreateWebsiteModal({
       onClose={onClose}
       size="lg"
       title="Yeni sayt yarat"
-      description="Sayt seçilmiş müəssisəyə bağlanır. Bir müəssisə daxilində bir neçə fərqli sayt yarada bilərsiniz."
+      description="Sayt seçilmiş müəssisəyə bağlanır və aktiv abunəlik planınızın sayt limiti daxilində yaradılır."
       footer={
         <>
-          <Button variant="secondary" onClick={onClose}>
+          <Button variant="secondary" onClick={onClose} disabled={submitting}>
             Ləğv et
           </Button>
-          <Button type="submit" form="create-website-form">
+          <Button
+            type="submit"
+            form="create-website-form"
+            loading={submitting}
+            disabled={siteLimitReached || organizations.length === 0}
+          >
             Sayt yarat
           </Button>
         </>
@@ -152,10 +247,33 @@ export function CreateWebsiteModal({
     >
       <form
         id="create-website-form"
-        onSubmit={handleSubmit}
+        onSubmit={(e) => void handleSubmit(e)}
         className="flex flex-col gap-4"
         noValidate
       >
+        {!isSuperAdmin && subscription && (
+          <div
+            className={`flex items-start gap-2.5 rounded-2xl p-3 text-xs border ${
+              siteLimitReached
+                ? 'bg-red-500/10 border-red-500/30 text-red-700 dark:text-red-300'
+                : 'bg-black/[0.03] dark:bg-white/[0.04] border-[var(--wo-glass-border)] text-[var(--wo-text-secondary)]'
+            }`}
+          >
+            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+            <div className="tabular-nums">
+              <strong>{subscription.planName}</strong> planı · Sayt limiti:{' '}
+              <strong>
+                {siteUsed} / {fmtLimit(subscription.limits.maxWebsites)}
+              </strong>
+              {siteLimitReached && (
+                <p className="mt-1 font-medium">
+                  Maksimum sayt limitinə çatmısınız. Yeni sayt yaratmaq üçün planınızı yüksəldin.
+                </p>
+              )}
+            </div>
+          </div>
+        )}
+
         <Select
           label="Bağlı olduğu müəssisə"
           required

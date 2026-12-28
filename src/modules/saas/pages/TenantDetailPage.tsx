@@ -25,22 +25,25 @@ import {
 import type { PermissionCatalogItem, PlanDto, TenantDetailDto } from '../types';
 
 function UsageRow({ label, current, max }: { label: string; current: number; max: number }) {
-  const pct = max > 0 ? Math.min(100, Math.round((current / max) * 100)) : 0;
-  const over = current >= max;
+  const unlimited = max < 0;
+  const pct = unlimited ? 0 : max === 0 ? 100 : Math.min(100, Math.round((current / max) * 100));
+  const over = !unlimited && current >= max;
   return (
     <div className="flex flex-col gap-1.5">
       <div className="flex items-center justify-between text-xs">
         <span className="text-[var(--wo-text-secondary)]">{label}</span>
         <span className={`tabular-nums font-semibold ${over ? 'text-red-500' : 'text-[var(--wo-text-primary)]'}`}>
-          {current} / {max}
+          {current} / {unlimited ? 'Limitsiz' : max}
         </span>
       </div>
-      <div className="h-2 rounded-full bg-black/10 dark:bg-white/10 overflow-hidden">
-        <div
-          className={`h-full rounded-full transition-all ${over ? 'bg-red-500' : 'bg-[#FF4E00]'}`}
-          style={{ width: `${pct}%` }}
-        />
-      </div>
+      {!unlimited && (
+        <div className="h-2 rounded-full bg-black/10 dark:bg-white/10 overflow-hidden">
+          <div
+            className={`h-full rounded-full transition-all ${over ? 'bg-red-500' : 'bg-[#FF4E00]'}`}
+            style={{ width: `${Math.max(2, pct)}%` }}
+          />
+        </div>
+      )}
     </div>
   );
 }

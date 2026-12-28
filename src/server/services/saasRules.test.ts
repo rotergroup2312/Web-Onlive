@@ -129,6 +129,21 @@ test('plan limits block additions at or above limit (including after downgrade)'
   const downgraded = checkPlanLimit('users', 10, 5, 1);
   assert.equal(downgraded.allowed, false);
   assert.ok(downgraded.message.includes('10 / 5'));
+
+  // Zero limit blocks creation
+  const zeroOrg = checkPlanLimit('organizations', 0, 0, 1);
+  assert.equal(zeroOrg.allowed, false);
+  assert.equal(zeroOrg.code, 'PLAN_LIMIT_REACHED');
+  assert.ok(zeroOrg.message.includes('0'));
+
+  // Negative (-1) means unlimited
+  const unlimitedOrg = checkPlanLimit('organizations', 999, -1, 1);
+  assert.equal(unlimitedOrg.allowed, true);
+  assert.equal(unlimitedOrg.code, 'OK');
+  assert.equal(unlimitedOrg.max, -1);
+
+  const unlimitedSite = checkPlanLimit('websites', 500, -1, 1);
+  assert.equal(unlimitedSite.allowed, true);
 });
 
 test('audit sanitizer redacts passwords, tokens, and secrets', () => {

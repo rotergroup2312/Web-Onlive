@@ -190,7 +190,8 @@ export function filterPackagesList(
   });
 }
 
-const STORAGE_PREFIX = 'wo:packages:v1:';
+const STORAGE_PREFIX = 'wo:packages:v2:';
+const LEGACY_STORAGE_PREFIX = 'wo:packages:v1:';
 
 export interface PersistedPackagesState {
   categories: PackageCategoryItem[];
@@ -198,27 +199,23 @@ export interface PersistedPackagesState {
 }
 
 export function loadPackagesState(organizationId: string): PersistedPackagesState {
-  const fallback: PersistedPackagesState = {
-    categories: createSeedPackageCategories(organizationId),
-    packages: createSeedPackages(organizationId),
+  const empty: PersistedPackagesState = {
+    categories: [],
+    packages: [],
   };
   if (typeof window === 'undefined' || !window.localStorage) {
-    return fallback;
+    return empty;
   }
   try {
+    window.localStorage.removeItem(`${LEGACY_STORAGE_PREFIX}${organizationId}`);
     const raw = window.localStorage.getItem(`${STORAGE_PREFIX}${organizationId}`);
-    if (!raw) return fallback;
+    if (!raw) return empty;
     const parsed = JSON.parse(raw) as Partial<PersistedPackagesState>;
-    const categories =
-      Array.isArray(parsed.categories) && parsed.categories.length > 0
-        ? parsed.categories
-        : fallback.categories;
-    const packages = Array.isArray(parsed.packages)
-      ? parsed.packages
-      : fallback.packages;
+    const categories = Array.isArray(parsed.categories) ? parsed.categories : [];
+    const packages = Array.isArray(parsed.packages) ? parsed.packages : [];
     return { categories, packages };
   } catch {
-    return fallback;
+    return empty;
   }
 }
 

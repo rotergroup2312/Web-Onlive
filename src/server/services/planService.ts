@@ -23,15 +23,29 @@ export const planInputSchema = z.object({
   durationUnit: z.enum(['DAY', 'MONTH', 'YEAR', 'UNLIMITED']).default('MONTH'),
   durationValue: z.number().int().min(1).max(3650).default(1),
   trialDays: z.number().int().min(0).max(365).default(0),
-  maxOrganizations: z.number().int().min(1).max(10_000).default(1),
-  maxWebsites: z.number().int().min(1).max(50_000).default(1),
-  maxUsers: z.number().int().min(1).max(100_000).default(5),
-  maxStorageMb: z.number().int().min(10).max(10_000_000).default(500),
+  maxOrganizations: z.number().int().min(-1).max(10_000).default(1),
+  maxWebsites: z.number().int().min(-1).max(50_000).default(1),
+  maxUsers: z.number().int().min(-1).max(100_000).default(5),
+  maxStorageMb: z.number().int().min(-1).max(10_000_000).default(500),
   isActive: z.boolean().optional().default(true),
   permissionIds: z.array(z.string().min(1)).optional(),
 });
 
-export const planUpdateSchema = planInputSchema.partial().omit({ code: true });
+export const planUpdateSchema = z.object({
+  name: z.string().trim().min(2, 'Plan adı ən azı 2 simvol olmalıdır.').max(140).optional(),
+  description: z.string().trim().max(1000).optional(),
+  price: z.number().min(0).max(1_000_000).optional(),
+  currency: z.enum(['AZN', 'USD', 'EUR']).optional(),
+  durationUnit: z.enum(['DAY', 'MONTH', 'YEAR', 'UNLIMITED']).optional(),
+  durationValue: z.number().int().min(1).max(3650).optional(),
+  trialDays: z.number().int().min(0).max(365).optional(),
+  maxOrganizations: z.number().int().min(-1).max(10_000).optional(),
+  maxWebsites: z.number().int().min(-1).max(50_000).optional(),
+  maxUsers: z.number().int().min(-1).max(100_000).optional(),
+  maxStorageMb: z.number().int().min(-1).max(10_000_000).optional(),
+  isActive: z.boolean().optional(),
+  permissionIds: z.array(z.string().min(1)).optional(),
+});
 
 export const planPermissionsSchema = z.object({
   permissionIds: z.array(z.string().min(1)),

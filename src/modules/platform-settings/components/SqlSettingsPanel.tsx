@@ -165,6 +165,15 @@ export function SqlSettingsPanel({ record, onUpdated }: SqlSettingsPanelProps) {
         latencyMs={lastLatencyMs}
       />
 
+      {config.engine === 'mysql' && (
+        <div className="rounded-2xl border border-sky-500/25 bg-sky-500/10 px-4 py-3 text-xs text-sky-900 dark:text-sky-200 leading-relaxed">
+          <strong className="font-semibold">MySQL / MariaDB bağlantı qeydi:</strong>{' '}
+          Hostinger MySQL üçün standart port <code className="font-mono px-1 rounded bg-black/10 dark:bg-white/10">3306</code>-dır. Burada daxil edilən host, port, baza, istifadəçi adı və şifrə təhlükəsiz şəkildə saxlanılır və &ldquo;Bağlantını yoxla&rdquo; düyməsi ilə TCP əlçatanlığı test edilir. Aktiv Prisma mühərrikini SQLite-dan MySQL-ə keçirmək üçün serverin{' '}
+          <code className="font-mono px-1 rounded bg-black/10 dark:bg-white/10">DATABASE_URL</code>{' '}
+          mühit dəyişənini yeniləyib miqrasiya və restart icra edin.
+        </div>
+      )}
+
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
         <Select
           label="Baza mühərriki (Engine)"

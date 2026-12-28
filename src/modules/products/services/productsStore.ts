@@ -210,7 +210,8 @@ export function filterProductsList(
   });
 }
 
-const STORAGE_PREFIX = 'wo:products:v1:';
+const STORAGE_PREFIX = 'wo:products:v2:';
+const LEGACY_STORAGE_PREFIX = 'wo:products:v1:';
 
 export interface PersistedProductsState {
   categories: ProductCategoryItem[];
@@ -218,27 +219,23 @@ export interface PersistedProductsState {
 }
 
 export function loadProductsState(organizationId: string): PersistedProductsState {
-  const fallback: PersistedProductsState = {
-    categories: createSeedProductCategories(organizationId),
-    products: createSeedProducts(organizationId),
+  const empty: PersistedProductsState = {
+    categories: [],
+    products: [],
   };
   if (typeof window === 'undefined' || !window.localStorage) {
-    return fallback;
+    return empty;
   }
   try {
+    window.localStorage.removeItem(`${LEGACY_STORAGE_PREFIX}${organizationId}`);
     const raw = window.localStorage.getItem(`${STORAGE_PREFIX}${organizationId}`);
-    if (!raw) return fallback;
+    if (!raw) return empty;
     const parsed = JSON.parse(raw) as Partial<PersistedProductsState>;
-    const categories =
-      Array.isArray(parsed.categories) && parsed.categories.length > 0
-        ? parsed.categories
-        : fallback.categories;
-    const products = Array.isArray(parsed.products)
-      ? parsed.products
-      : fallback.products;
+    const categories = Array.isArray(parsed.categories) ? parsed.categories : [];
+    const products = Array.isArray(parsed.products) ? parsed.products : [];
     return { categories, products };
   } catch {
-    return fallback;
+    return empty;
   }
 }
 

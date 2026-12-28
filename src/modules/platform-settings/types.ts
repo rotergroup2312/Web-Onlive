@@ -1,4 +1,6 @@
-export type PlatformSettingGroup = 'sql' | 'smtp' | 'ai';
+export type PlatformSettingGroup = 'sql' | 'smtp' | 'ai' | 'crm';
+
+export type CrmKeyProviderKey = 'crm_pii_key' | 'crm_pii_hmac_key';
 
 export type AiProviderKey =
   | 'claude'
@@ -8,7 +10,12 @@ export type AiProviderKey =
   | 'grok'
   | 'local_llm';
 
-export type PlatformProviderKey = 'sql' | 'smtp' | AiProviderKey;
+export type PlatformProviderKey =
+  | 'sql'
+  | 'smtp'
+  | CrmKeyProviderKey
+  | 'telegram'
+  | AiProviderKey;
 
 export type TestStatus = 'OK' | 'FAILED' | 'UNTESTED';
 
@@ -37,6 +44,15 @@ export interface SmtpConfig {
   notes: string;
 }
 
+export interface CrmKeyConfig {
+  notes: string;
+}
+
+export interface TelegramConfig {
+  defaultChatId: string;
+  notes: string;
+}
+
 export interface AiProviderConfig {
   baseUrl: string;
   defaultModel: string;
@@ -50,6 +66,9 @@ export interface AiProviderConfig {
 export type ProviderConfigMap = {
   sql: SqlConfig;
   smtp: SmtpConfig;
+  crm_pii_key: CrmKeyConfig;
+  crm_pii_hmac_key: CrmKeyConfig;
+  telegram: TelegramConfig;
   claude: AiProviderConfig;
   groq: AiProviderConfig;
   gemini: AiProviderConfig;
@@ -77,6 +96,9 @@ export interface PlatformSettingsOverviewDto {
   settings: {
     sql: PlatformSettingRecordDto<'sql'>;
     smtp: PlatformSettingRecordDto<'smtp'>;
+    crmPiiKey: PlatformSettingRecordDto<'crm_pii_key'>;
+    crmPiiHmacKey: PlatformSettingRecordDto<'crm_pii_hmac_key'>;
+    telegram: PlatformSettingRecordDto<'telegram'>;
     ai: Record<AiProviderKey, PlatformSettingRecordDto<AiProviderKey>>;
   };
 }

@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Copy, Edit2, Plus, Power, ShieldAlert } from 'lucide-react';
+import { Copy, Edit2, Plus, Power, ShieldAlert, SlidersHorizontal } from 'lucide-react';
 import {
   Button,
+  Checkbox,
   GlassCard,
   Input,
   Modal,
@@ -59,6 +60,12 @@ const EMPTY_FORM: PlanFormState = {
   maxStorageMb: 1024,
 };
 
+function formatLimit(value: number, unit = '') {
+  if (value < 0) return 'Limitsiz';
+  if (value === 0) return `0${unit} (qadağan)`;
+  return `${value}${unit}`;
+}
+
 export default function PlansPage() {
   const role = useAuthStore((s) => s.user.role);
   const isSuperAdmin = role === 'SuperAdmin';
@@ -71,6 +78,16 @@ export default function PlansPage() {
   const [form, setForm] = useState<PlanFormState>(EMPTY_FORM);
   const [selectedPermIds, setSelectedPermIds] = useState<Set<string>>(new Set());
   const [saving, setSaving] = useState(false);
+
+  // Quick limits modal state
+  const [limitsPlan, setLimitsPlan] = useState<PlanDto | null>(null);
+  const [limitsForm, setLimitsForm] = useState({
+    maxOrganizations: 1,
+    maxWebsites: 1,
+    maxUsers: 5,
+    maxStorageMb: 500,
+  });
+  const [savingLimits, setSavingLimits] = useState(false);
 
   const loadData = useCallback(async () => {
     if (!isSuperAdmin) {
@@ -168,6 +185,40 @@ export default function PlansPage() {
     }
   };
 
+  const openLimitsModal = (plan: PlanDto) => {
+    setLimitsPlan(plan);
+    setLimitsForm({
+      maxOrganizations: plan.maxOrganizations,
+      maxWebsites: plan.maxWebsites,
+      maxUsers: plan.maxUsers,
+      maxStorageMb: plan.maxStorageMb,
+    });
+  };
+
+  const handleSaveLimits = async () => {
+    if (!limitsPlan) return;
+    setSavingLimits(true);
+    try {
+      await updatePlanApi(limitsPlan.id, {
+        maxOrganizations: Number(limitsForm.maxOrganizations),
+        maxWebsites: Number(limitsForm.maxWebsites),
+        maxUsers: Number(limitsForm.maxUsers),
+        maxStorageMb: Number(limitsForm.maxStorageMb),
+      });
+      toast(
+        'Limitlər yeniləndi',
+        'success',
+        `${limitsPlan.name}: Müəssisə (${formatLimit(limitsForm.maxOrganizations)}), Sayt (${formatLimit(limitsForm.maxWebsites)})`
+      );
+      setLimitsPlan(null);
+      await loadData();
+    } catch (err) {
+      toast('Xəta', 'error', err instanceof Error ? err.message : 'Limitlər saxlanılmadı.');
+    } finally {
+      setSavingLimits(false);
+    }
+  };
+
   const handleToggle = async (plan: PlanDto) => {
     try {
       await togglePlanStatusApi(plan.id, !plan.isActive);
@@ -250,21 +301,29 @@ export default function PlansPage() {
                 </div>
 
                 <div className="grid grid-cols-2 gap-y-2 gap-x-4 text-xs">
-                  <div className="flex justify-between">
+                  <div className="flex justify-between gap-2">
                     <span className="text-[var(--wo-text-muted)]">Müəssisə</span>
-                    <span className="font-semibold tabular-nums">{plan.maxOrganizations}</span>
+                    <span className="font-semibold tabular-nums">
+                      {formatLimit(plan.maxOrganizations)}
+                    </span>
                   </div>
-                  <div className="flex justify-between">
+                  <div className="flex justify-between gap-2">
                     <span className="text-[var(--wo-text-muted)]">Sayt</span>
-                    <span className="font-semibold tabular-nums">{plan.maxWebsites}</span>
+                    <span className="font-semibold tabular-nums">
+                      {formatLimit(plan.maxWebsites)}
+                    </span>
                   </div>
-                  <div className="flex justify-between">
+                  <div className="flex justify-between gap-2">
                     <span className="text-[var(--wo-text-muted)]">İstifadəçi</span>
-                    <span className="font-semibold tabular-nums">{plan.maxUsers}</span>
+                    <span className="font-semibold tabular-nums">
+                      {formatLimit(plan.maxUsers)}
+                    </span>
                   </div>
-                  <div className="flex justify-between">
+                  <div className="flex justify-between gap-2">
                     <span className="text-[var(--wo-text-muted)]">Yaddaş</span>
-                    <span className="font-semibold tabular-nums">{plan.maxStorageMb} MB</span>
+                    <span className="font-semibold tabular-nums">
+                      {formatLimit(plan.maxStorageMb, ' MB')}
+                    </span>
                   </div>
                 </div>
 
@@ -277,6 +336,10 @@ export default function PlansPage() {
               </div>
 
               <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[var(--wo-glass-border)]">
+                <Button variant="secondary" size="sm" onClick={() => openLimitsModal(plan)}>
+                  <SlidersHorizontal className="w-3.5 h-3.5" />
+                  Limitlər
+                </Button>
                 <Button variant="secondary" size="sm" onClick={() => openEdit(plan)}>
                   <Edit2 className="w-3.5 h-3.5" />
                   Redaktə et
@@ -399,44 +462,106 @@ export default function PlansPage() {
           )}
 
           <div>
-            <h3 className="text-sm font-bold text-[var(--wo-text-primary)] mb-2">Limitlər</h3>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              <Input
-                label="Maks. müəssisə"
-                type="number"
-                min={1}
-                value={form.maxOrganizations}
-                onChange={(e) =>
-                  setForm((f) => ({ ...f, maxOrganizations: Number(e.target.value) }))
-                }
-              />
-              <Input
-                label="Maks. sayt"
-                type="number"
-                min={1}
-                value={form.maxWebsites}
-                onChange={(e) =>
-                  setForm((f) => ({ ...f, maxWebsites: Number(e.target.value) }))
-                }
-              />
-              <Input
-                label="Maks. istifadəçi"
-                type="number"
-                min={1}
-                value={form.maxUsers}
-                onChange={(e) =>
-                  setForm((f) => ({ ...f, maxUsers: Number(e.target.value) }))
-                }
-              />
-              <Input
-                label="Maks. yaddaş (MB)"
-                type="number"
-                min={10}
-                value={form.maxStorageMb}
-                onChange={(e) =>
-                  setForm((f) => ({ ...f, maxStorageMb: Number(e.target.value) }))
-                }
-              />
+            <h3 className="text-sm font-bold text-[var(--wo-text-primary)] mb-1">Limitlər</h3>
+            <p className="text-xs text-[var(--wo-text-muted)] mb-3">
+              Bu paketi istifadə edən hər bir Adminin yarada biləcəyi maksimum sayı təyin edin. 0 = yaratmaq qadağandır.
+            </p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              <div className="flex flex-col gap-1.5">
+                <Input
+                  label="Maks. müəssisə"
+                  type="number"
+                  min={0}
+                  disabled={form.maxOrganizations < 0}
+                  value={form.maxOrganizations < 0 ? '' : form.maxOrganizations}
+                  placeholder={form.maxOrganizations < 0 ? 'Limitsiz' : '1'}
+                  onChange={(e) =>
+                    setForm((f) => ({
+                      ...f,
+                      maxOrganizations: Math.max(0, Number(e.target.value) || 0),
+                    }))
+                  }
+                />
+                <Checkbox
+                  label="Limitsiz"
+                  checked={form.maxOrganizations < 0}
+                  onChange={(e) =>
+                    setForm((f) => ({ ...f, maxOrganizations: e.target.checked ? -1 : 1 }))
+                  }
+                />
+              </div>
+
+              <div className="flex flex-col gap-1.5">
+                <Input
+                  label="Maks. sayt"
+                  type="number"
+                  min={0}
+                  disabled={form.maxWebsites < 0}
+                  value={form.maxWebsites < 0 ? '' : form.maxWebsites}
+                  placeholder={form.maxWebsites < 0 ? 'Limitsiz' : '1'}
+                  onChange={(e) =>
+                    setForm((f) => ({
+                      ...f,
+                      maxWebsites: Math.max(0, Number(e.target.value) || 0),
+                    }))
+                  }
+                />
+                <Checkbox
+                  label="Limitsiz"
+                  checked={form.maxWebsites < 0}
+                  onChange={(e) =>
+                    setForm((f) => ({ ...f, maxWebsites: e.target.checked ? -1 : 1 }))
+                  }
+                />
+              </div>
+
+              <div className="flex flex-col gap-1.5">
+                <Input
+                  label="Maks. istifadəçi"
+                  type="number"
+                  min={0}
+                  disabled={form.maxUsers < 0}
+                  value={form.maxUsers < 0 ? '' : form.maxUsers}
+                  placeholder={form.maxUsers < 0 ? 'Limitsiz' : '5'}
+                  onChange={(e) =>
+                    setForm((f) => ({
+                      ...f,
+                      maxUsers: Math.max(0, Number(e.target.value) || 0),
+                    }))
+                  }
+                />
+                <Checkbox
+                  label="Limitsiz"
+                  checked={form.maxUsers < 0}
+                  onChange={(e) =>
+                    setForm((f) => ({ ...f, maxUsers: e.target.checked ? -1 : 5 }))
+                  }
+                />
+              </div>
+
+              <div className="flex flex-col gap-1.5">
+                <Input
+                  label="Maks. yaddaş (MB)"
+                  type="number"
+                  min={0}
+                  disabled={form.maxStorageMb < 0}
+                  value={form.maxStorageMb < 0 ? '' : form.maxStorageMb}
+                  placeholder={form.maxStorageMb < 0 ? 'Limitsiz' : '500'}
+                  onChange={(e) =>
+                    setForm((f) => ({
+                      ...f,
+                      maxStorageMb: Math.max(0, Number(e.target.value) || 0),
+                    }))
+                  }
+                />
+                <Checkbox
+                  label="Limitsiz"
+                  checked={form.maxStorageMb < 0}
+                  onChange={(e) =>
+                    setForm((f) => ({ ...f, maxStorageMb: e.target.checked ? -1 : 500 }))
+                  }
+                />
+              </div>
             </div>
           </div>
 
@@ -468,6 +593,127 @@ export default function PlansPage() {
             />
           </div>
         </div>
+      </Modal>
+
+      <Modal
+        open={Boolean(limitsPlan)}
+        onClose={() => setLimitsPlan(null)}
+        title={limitsPlan ? `Paket limitləri: ${limitsPlan.name}` : 'Paket limitləri'}
+        description="Dəyişikliklər bu paketdə olan bütün istifadəçilərə dərhal tətbiq edilir. Mövcud artıq qeydlər silinmir."
+        size="md"
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setLimitsPlan(null)}>
+              Ləğv et
+            </Button>
+            <Button onClick={() => void handleSaveLimits()} loading={savingLimits}>
+              Limitləri saxla
+            </Button>
+          </>
+        }
+      >
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="flex flex-col gap-1.5">
+            <Input
+              label="Maks. müəssisə sayı"
+              type="number"
+              min={0}
+              disabled={limitsForm.maxOrganizations < 0}
+              value={limitsForm.maxOrganizations < 0 ? '' : limitsForm.maxOrganizations}
+              placeholder={limitsForm.maxOrganizations < 0 ? 'Limitsiz' : '1'}
+              onChange={(e) =>
+                setLimitsForm((f) => ({
+                  ...f,
+                  maxOrganizations: Math.max(0, Number(e.target.value) || 0),
+                }))
+              }
+            />
+            <Checkbox
+              label="Limitsiz müəssisə"
+              checked={limitsForm.maxOrganizations < 0}
+              onChange={(e) =>
+                setLimitsForm((f) => ({ ...f, maxOrganizations: e.target.checked ? -1 : 1 }))
+              }
+            />
+          </div>
+
+          <div className="flex flex-col gap-1.5">
+            <Input
+              label="Maks. sayt sayı"
+              type="number"
+              min={0}
+              disabled={limitsForm.maxWebsites < 0}
+              value={limitsForm.maxWebsites < 0 ? '' : limitsForm.maxWebsites}
+              placeholder={limitsForm.maxWebsites < 0 ? 'Limitsiz' : '1'}
+              onChange={(e) =>
+                setLimitsForm((f) => ({
+                  ...f,
+                  maxWebsites: Math.max(0, Number(e.target.value) || 0),
+                }))
+              }
+            />
+            <Checkbox
+              label="Limitsiz sayt"
+              checked={limitsForm.maxWebsites < 0}
+              onChange={(e) =>
+                setLimitsForm((f) => ({ ...f, maxWebsites: e.target.checked ? -1 : 1 }))
+              }
+            />
+          </div>
+
+          <div className="flex flex-col gap-1.5">
+            <Input
+              label="Maks. istifadəçi sayı"
+              type="number"
+              min={0}
+              disabled={limitsForm.maxUsers < 0}
+              value={limitsForm.maxUsers < 0 ? '' : limitsForm.maxUsers}
+              placeholder={limitsForm.maxUsers < 0 ? 'Limitsiz' : '5'}
+              onChange={(e) =>
+                setLimitsForm((f) => ({
+                  ...f,
+                  maxUsers: Math.max(0, Number(e.target.value) || 0),
+                }))
+              }
+            />
+            <Checkbox
+              label="Limitsiz istifadəçi"
+              checked={limitsForm.maxUsers < 0}
+              onChange={(e) =>
+                setLimitsForm((f) => ({ ...f, maxUsers: e.target.checked ? -1 : 5 }))
+              }
+            />
+          </div>
+
+          <div className="flex flex-col gap-1.5">
+            <Input
+              label="Maks. yaddaş (MB)"
+              type="number"
+              min={0}
+              disabled={limitsForm.maxStorageMb < 0}
+              value={limitsForm.maxStorageMb < 0 ? '' : limitsForm.maxStorageMb}
+              placeholder={limitsForm.maxStorageMb < 0 ? 'Limitsiz' : '500'}
+              onChange={(e) =>
+                setLimitsForm((f) => ({
+                  ...f,
+                  maxStorageMb: Math.max(0, Number(e.target.value) || 0),
+                }))
+              }
+            />
+            <Checkbox
+              label="Limitsiz yaddaş"
+              checked={limitsForm.maxStorageMb < 0}
+              onChange={(e) =>
+                setLimitsForm((f) => ({ ...f, maxStorageMb: e.target.checked ? -1 : 500 }))
+              }
+            />
+          </div>
+        </div>
+        {limitsPlan && (
+          <p className="text-xs text-[var(--wo-text-muted)] mt-4 pt-3 border-t border-[var(--wo-glass-border)] tabular-nums">
+            Bu paketdə aktiv Admin sayı: <strong>{limitsPlan.activeSubscriptions}</strong> · 0 dəyəri yeni qeyd yaratmağı bloklayır.
+          </p>
+        )}
       </Modal>
     </div>
   );
