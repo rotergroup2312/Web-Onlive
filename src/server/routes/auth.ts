@@ -6,8 +6,10 @@ import {
   csrfProtection,
 } from '../security/middleware';
 import {
+  buildClearSessionCookieHeader,
+  buildSessionCookieHeader,
   hashPassword,
-  parseBearerToken,
+  parseRequestSessionToken,
   verifyPassword,
 } from '../security/authCrypto';
 import { prisma } from '../db/prisma';
@@ -48,6 +50,15 @@ export function createAuthRouter(): Router {
     }
   });
 
+function isSecureRequest(req: import('express').Request): boolean {
+  const xfProto = req.header('x-forwarded-proto')?.split(',')[0]?.trim().toLowerCase();
+  if (xfProto === 'https') return true;
+  if (req.secure) return true;
+  const origin = req.header('origin');
+  if (origin && origin.startsWith('https://')) return true;
+  return false;
+}
+
   router.post(
     '/auth/bootstrap',
     csrfProtection,
@@ -55,6 +66,10 @@ export function createAuthRouter(): Router {
     async (req, res, next) => {
       try {
         const result = await bootstrapInitialAdmin(req.body);
+        res.setHeader(
+          'Set-Cookie',
+          buildSessionCookieHeader(result.token, { secure: isSecureRequest(req) })
+        );
         res.status(201).json(result);
       } catch (err) {
         next(err);
@@ -65,6 +80,12 @@ export function createAuthRouter(): Router {
   router.post('/auth/login', csrfProtection, loginLimiter, async (req, res, next) => {
     try {
       const result = await loginUserAccount(req.body);
+      if ('token' in result && result.token) {
+        res.setHeader(
+          'Set-Cookie',
+          buildSessionCookieHeader(result.token, { secure: isSecureRequest(req) })
+        );
+      }
       res.json(result);
     } catch (err) {
       next(err);
@@ -84,6 +105,10 @@ export function createAuthRouter(): Router {
           })
           .parse(req.body);
         const result = await completeTwoFactorLogin(input);
+        res.setHeader(
+          'Set-Cookie',
+          buildSessionCookieHeader(result.token, { secure: isSecureRequest(req) })
+        );
         res.json(result);
       } catch (err) {
         next(err);
@@ -93,7 +118,10 @@ export function createAuthRouter(): Router {
 
   router.get('/auth/me', async (req, res, next) => {
     try {
-      const token = parseBearerToken(req.header('authorization'));
+      const token = parseRequestSessionToken({
+        authorization: req.header('authorization'),
+        cookie: req.header('cookie'),
+      });
       const session = await getSessionUser(token);
       if (!session) {
         throw new HttpApiError(
@@ -111,6 +139,7 @@ export function createAuthRouter(): Router {
 
       res.json({
         ...session,
+        token: token || undefined,
         ...(saasCtx
           ? {
               tenantId: saasCtx.tenantId,
@@ -132,8 +161,15 @@ export function createAuthRouter(): Router {
 
   router.post('/auth/logout', csrfProtection, async (req, res, next) => {
     try {
-      const token = parseBearerToken(req.header('authorization'));
+      const token = parseRequestSessionToken({
+        authorization: req.header('authorization'),
+        cookie: req.header('cookie'),
+      });
       await revokeSessionToken(token);
+      res.setHeader(
+        'Set-Cookie',
+        buildClearSessionCookieHeader({ secure: isSecureRequest(req) })
+      );
       res.json({ ok: true });
     } catch (err) {
       next(err);

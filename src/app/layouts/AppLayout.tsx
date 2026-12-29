@@ -12,7 +12,7 @@ import { CommandPalette } from './CommandPalette';
 
 export function AppLayout() {
   const sessionToken = useAuthStore((s) => s.sessionToken);
-  const setAuthSession = useAuthStore((s) => s.setAuthSession);
+  const syncAuthUser = useAuthStore((s) => s.syncAuthUser);
   const setSaasContext = useAuthStore((s) => s.setSaasContext);
   const setOrganizations = useAuthStore((s) => s.setOrganizations);
   const logout = useAuthStore((s) => s.logout);
@@ -52,15 +52,14 @@ export function AppLayout() {
   }, []);
 
   useEffect(() => {
-    if (!sessionToken) return;
     let active = true;
     const sync = () => {
       fetchAuthMeApi(sessionToken)
         .then((me) => {
           if (!active) return;
           if (me.user?.id) {
-            setAuthSession({
-              token: sessionToken,
+            syncAuthUser({
+              token: me.token ?? sessionToken,
               user: me.user,
               databaseDriver: me.databaseDriver,
             });
@@ -112,7 +111,7 @@ export function AppLayout() {
       active = false;
       window.clearInterval(interval);
     };
-  }, [sessionToken, setAuthSession, setSaasContext, setOrganizations, logout]);
+  }, [sessionToken, syncAuthUser, setSaasContext, setOrganizations, logout]);
 
   return (
     <div className="min-h-screen relative bg-[var(--wo-canvas)] text-[var(--wo-text-primary)] overflow-x-clip">

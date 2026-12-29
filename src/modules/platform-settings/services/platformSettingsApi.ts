@@ -54,6 +54,7 @@ async function parseApiJson<T>(res: Response): Promise<T> {
 export async function fetchPlatformSettings(): Promise<PlatformSettingsOverviewDto> {
   const res = await fetch('/api/platform-settings', {
     method: 'GET',
+    credentials: 'same-origin',
     headers: buildContextHeaders(),
   });
   return parseApiJson<PlatformSettingsOverviewDto>(res);
@@ -65,6 +66,7 @@ export async function savePlatformSettingApi<K extends PlatformProviderKey>(
 ): Promise<PlatformSettingRecordDto<K>> {
   const res = await fetch(`/api/platform-settings/${encodeURIComponent(providerKey)}`, {
     method: 'PUT',
+    credentials: 'same-origin',
     headers: {
       'Content-Type': 'application/json',
       ...buildContextHeaders(),
@@ -82,6 +84,7 @@ export async function clearPlatformSecretApi<K extends PlatformProviderKey>(
     `/api/platform-settings/${encodeURIComponent(providerKey)}/secret`,
     {
       method: 'DELETE',
+      credentials: 'same-origin',
       headers: buildContextHeaders(),
     }
   );
@@ -97,6 +100,7 @@ export async function testPlatformSettingApi(
     `/api/platform-settings/${encodeURIComponent(providerKey)}/test`,
     {
       method: 'POST',
+      credentials: 'same-origin',
       headers: {
         'Content-Type': 'application/json',
         ...buildContextHeaders(),

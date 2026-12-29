@@ -22,7 +22,7 @@ async function apiRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
     ...((init.headers as Record<string, string>) || {}),
   };
 
-  const res = await fetch(path, { ...init, headers });
+  const res = await fetch(path, { ...init, headers, credentials: 'same-origin' });
   const text = await res.text();
   let parsed: unknown = {};
   try {

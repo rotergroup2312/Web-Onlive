@@ -13,7 +13,6 @@ import {
   FileClock,
   GitBranch,
   Inbox,
-  Infinity as InfinityIcon,
   KeyRound,
   Layers,
   ListChecks,
@@ -32,6 +31,7 @@ import { isPlanSufficient } from '../../lib/rbac/permissions';
 import { useAuthStore } from '../../lib/store/useAuthStore';
 import { cn } from '../../lib/utils/cn';
 import { Tooltip } from '../../components/ui';
+import { BrandLogo } from '../../components/shared/BrandLogo';
 
 export interface SidebarProps {
   collapsed: boolean;
@@ -164,14 +164,7 @@ export function Sidebar({ collapsed, onToggleCollapse }: SidebarProps) {
             collapsed && 'justify-center'
           )}
         >
-          <div className="w-11 h-11 rounded-2xl bg-gradient-to-tr from-[#FF4E00] to-[#ff8c42] flex items-center justify-center text-white shadow-[0_6px_18px_rgba(255,78,0,0.38)] shrink-0">
-            <InfinityIcon className="w-5 h-5" />
-          </div>
-          {!collapsed && (
-            <span className="text-base font-bold tracking-tight text-[var(--wo-text-primary)] whitespace-nowrap truncate">
-              Web Onlive
-            </span>
-          )}
+          <BrandLogo showText={!collapsed} size="md" />
         </NavLink>
 
         {!collapsed ? (

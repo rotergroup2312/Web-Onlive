@@ -3,7 +3,7 @@ import { prisma } from '../db/prisma';
 import { bootstrapDatabase } from '../db/bootstrap';
 import { ensureSaasCatalogAndPlansSeeded } from '../db/saasCatalogSeed';
 import { HttpApiError } from '../security/middleware';
-import { hashSessionToken, parseBearerToken } from '../security/authCrypto';
+import { hashSessionToken, parseRequestSessionToken } from '../security/authCrypto';
 import {
   checkPlanLimit,
   computeEffectivePermissions,
@@ -347,7 +347,10 @@ export async function requireAuthSession(
   next: NextFunction
 ): Promise<void> {
   try {
-    const token = parseBearerToken(req.header('authorization'));
+    const token = parseRequestSessionToken({
+      authorization: req.header('authorization'),
+      cookie: req.header('cookie'),
+    });
     const ctx = await resolveAuthSessionContext(token);
     if (!ctx) {
       res.status(401).json({

@@ -101,6 +101,17 @@ const EMPTY_ORGANIZATION_FALLBACK: OrganizationTenant = {
   websites: [],
 };
 
+const EMPTY_WEBSITE_FALLBACK: WebsiteTenant = {
+  id: '',
+  organizationId: '',
+  name: 'Sayt əlavə edilməyib',
+  domain: '',
+  themeId: 'modern',
+  status: 'draft',
+  categoryId: DEFAULT_CATEGORY_ID,
+  subCategoryId: DEFAULT_SUBCATEGORY_ID,
+};
+
 interface PersistedTenants {
   organizations: OrganizationTenant[];
   activeOrganizationId: string;
@@ -322,6 +333,20 @@ interface AuthTenantState {
     };
     databaseDriver?: 'mysql' | 'sqlite';
   }) => void;
+  syncAuthUser: (payload: {
+    token?: string | null;
+    user: {
+      id: string;
+      fullName: string;
+      email: string;
+      role: Role;
+      title: string;
+      organizationId?: string;
+      organizationName?: string;
+      websiteId?: string;
+    };
+    databaseDriver?: 'mysql' | 'sqlite';
+  }) => void;
   login: (email: string, fullName?: string) => void;
   register: (payload: { fullName: string; email: string; companyName: string }) => void;
   logout: () => void;
@@ -501,6 +526,39 @@ export const useAuthStore = create<AuthTenantState>((set, get) => ({
         organizations,
         activeOrganizationId,
         activeWebsiteId,
+      };
+    }),
+
+  syncAuthUser: ({ user: authUser, databaseDriver, token }) =>
+    set((state) => {
+      const nextToken = token !== undefined ? token : state.sessionToken;
+      const nextDriver = databaseDriver ?? state.authDatabaseDriver;
+      const nextUser: AuthUser = {
+        id: authUser.id,
+        fullName: authUser.fullName,
+        email: authUser.email,
+        title: authUser.title,
+        role: authUser.role,
+        customPermissions: state.user.customPermissions ?? [],
+      };
+      savePersistedAuth({
+        sessionToken: nextToken,
+        authDatabaseDriver: nextDriver,
+        user: nextUser,
+        tenantId: state.tenantId,
+        tenantName: state.tenantName,
+        tenantRoleName: state.tenantRoleName,
+        permissionsVersion: state.permissionsVersion,
+        twoFactorEnabled: state.twoFactorEnabled,
+        effectivePermissions: state.effectivePermissions,
+        deniedOverrideCodes: state.deniedOverrideCodes,
+        subscription: state.subscription,
+      });
+      return {
+        isAuthenticated: Boolean(nextUser.id),
+        sessionToken: nextToken,
+        authDatabaseDriver: nextDriver,
+        user: nextUser,
       };
     }),
 
@@ -839,11 +897,11 @@ export const useAuthStore = create<AuthTenantState>((set, get) => ({
         organizations.find((o) => o.id === state.activeOrganizationId) ?? organizations[0];
       const activeWebsiteId =
         state.activeWebsiteId === websiteId
-          ? activeOrg.websites[0]?.id ?? ''
+          ? activeOrg?.websites[0]?.id ?? ''
           : state.activeWebsiteId;
       savePersistedTenants({
         organizations,
-        activeOrganizationId: activeOrg.id,
+        activeOrganizationId: activeOrg?.id ?? '',
         activeWebsiteId,
       });
       return { organizations, activeWebsiteId };
@@ -863,16 +921,8 @@ export const useAuthStore = create<AuthTenantState>((set, get) => ({
     const org = state.getActiveOrganization();
     return (
       org.websites.find((w) => w.id === state.activeWebsiteId) ??
-      org.websites[0] ?? {
-        id: '',
-        organizationId: org.id,
-        name: 'Sayt əlavə edilməyib',
-        domain: '',
-        themeId: 'modern',
-        status: 'draft',
-        categoryId: org.categoryId || DEFAULT_CATEGORY_ID,
-        subCategoryId: org.subCategoryId || DEFAULT_SUBCATEGORY_ID,
-      }
+      org.websites[0] ??
+      EMPTY_WEBSITE_FALLBACK
     );
   },
 }));

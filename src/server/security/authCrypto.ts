@@ -45,3 +45,69 @@ export function parseBearerToken(authorizationHeader: string | undefined): strin
   const match = /^Bearer\s+([A-Za-z0-9\-._~+/]+=*)$/i.exec(authorizationHeader.trim());
   return match ? match[1] : null;
 }
+
+export const SESSION_COOKIE_NAME = 'wo_session';
+
+export function parseCookieValue(
+  cookieHeader: string | undefined,
+  name: string
+): string | null {
+  if (!cookieHeader || typeof cookieHeader !== 'string') return null;
+  const parts = cookieHeader.split(';');
+  for (const part of parts) {
+    const eq = part.indexOf('=');
+    if (eq <= 0) continue;
+    const key = part.slice(0, eq).trim();
+    if (key === name) {
+      try {
+        const val = decodeURIComponent(part.slice(eq + 1).trim());
+        return val.length > 0 ? val : null;
+      } catch {
+        return null;
+      }
+    }
+  }
+  return null;
+}
+
+export function parseRequestSessionToken(headers: {
+  authorization?: string;
+  cookie?: string;
+}): string | null {
+  return (
+    parseBearerToken(headers.authorization) ??
+    parseCookieValue(headers.cookie, SESSION_COOKIE_NAME)
+  );
+}
+
+export function buildSessionCookieHeader(
+  token: string,
+  options: { secure: boolean; maxAgeSeconds?: number }
+): string {
+  const maxAge = options.maxAgeSeconds ?? 7 * 24 * 60 * 60;
+  const parts = [
+    `${SESSION_COOKIE_NAME}=${encodeURIComponent(token)}`,
+    'Path=/',
+    `Max-Age=${maxAge}`,
+    'HttpOnly',
+    options.secure ? 'SameSite=None' : 'SameSite=Lax',
+  ];
+  if (options.secure) {
+    parts.push('Secure');
+  }
+  return parts.join('; ');
+}
+
+export function buildClearSessionCookieHeader(options: { secure: boolean }): string {
+  const parts = [
+    `${SESSION_COOKIE_NAME}=`,
+    'Path=/',
+    'Max-Age=0',
+    'HttpOnly',
+    options.secure ? 'SameSite=None' : 'SameSite=Lax',
+  ];
+  if (options.secure) {
+    parts.push('Secure');
+  }
+  return parts.join('; ');
+}

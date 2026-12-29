@@ -74,6 +74,7 @@ export interface AuthTwoFactorChallengeResponse {
 
 export interface AuthMeResponse {
   user: AuthUserDto;
+  token?: string;
   databaseDriver: 'mysql' | 'sqlite';
   tenantId?: string | null;
   tenantName?: string | null;
@@ -92,6 +93,7 @@ export async function loginApi(payload: {
 }): Promise<AuthSessionResponse | AuthTwoFactorChallengeResponse> {
   const res = await fetch('/api/auth/login', {
     method: 'POST',
+    credentials: 'same-origin',
     headers: {
       'Content-Type': 'application/json',
       'X-Requested-With': 'XMLHttpRequest',
@@ -107,6 +109,7 @@ export async function verifyTwoFactorLoginApi(payload: {
 }): Promise<AuthSessionResponse> {
   const res = await fetch('/api/auth/2fa/verify', {
     method: 'POST',
+    credentials: 'same-origin',
     headers: {
       'Content-Type': 'application/json',
       'X-Requested-With': 'XMLHttpRequest',
@@ -116,13 +119,17 @@ export async function verifyTwoFactorLoginApi(payload: {
   return parseJson<AuthSessionResponse>(res);
 }
 
-export async function fetchAuthMeApi(token: string): Promise<AuthMeResponse> {
+export async function fetchAuthMeApi(token?: string | null): Promise<AuthMeResponse> {
+  const headers: Record<string, string> = {
+    'X-Requested-With': 'XMLHttpRequest',
+  };
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
+  }
   const res = await fetch('/api/auth/me', {
     method: 'GET',
-    headers: {
-      'X-Requested-With': 'XMLHttpRequest',
-      Authorization: `Bearer ${token}`,
-    },
+    credentials: 'same-origin',
+    headers,
   });
   return parseJson<AuthMeResponse>(res);
 }
@@ -135,6 +142,7 @@ export async function bootstrapAdminApi(payload: {
 }): Promise<AuthSessionResponse> {
   const res = await fetch('/api/auth/bootstrap', {
     method: 'POST',
+    credentials: 'same-origin',
     headers: {
       'Content-Type': 'application/json',
       'X-Requested-With': 'XMLHttpRequest',
@@ -145,14 +153,17 @@ export async function bootstrapAdminApi(payload: {
 }
 
 export async function logoutApi(token: string | null): Promise<void> {
-  if (!token) return;
   try {
+    const headers: Record<string, string> = {
+      'X-Requested-With': 'XMLHttpRequest',
+    };
+    if (token) {
+      headers.Authorization = `Bearer ${token}`;
+    }
     await fetch('/api/auth/logout', {
       method: 'POST',
-      headers: {
-        'X-Requested-With': 'XMLHttpRequest',
-        Authorization: `Bearer ${token}`,
-      },
+      credentials: 'same-origin',
+      headers,
     });
   } catch {
     // Non-fatal on network hiccup

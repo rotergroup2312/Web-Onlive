@@ -32,7 +32,7 @@ async function crmRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
     ...((init.headers as Record<string, string>) || {}),
   };
 
-  const res = await fetch(path, { ...init, headers });
+  const res = await fetch(path, { ...init, headers, credentials: 'same-origin' });
   const text = await res.text();
   let parsed: unknown = {};
   try {
@@ -368,6 +368,7 @@ export async function downloadReportExport(format: 'xlsx' | 'pdf', from = '', to
   if (from) qs.set('from', from);
   if (to) qs.set('to', to);
   const res = await fetch(`/api/crm/reports/export?${qs.toString()}`, {
+    credentials: 'same-origin',
     headers: token ? { Authorization: `Bearer ${token}` } : {},
   });
   if (!res.ok) throw new Error('Hesabat faylını yükləmək alınmadı.');

@@ -6,6 +6,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useTranslation } from 'react-i18next';
 import { ArrowLeft, CheckCircle2, Mail } from 'lucide-react';
 import { Button, GlassCard, Input } from '../../../components/ui';
+import { BrandLogo } from '../../../components/shared/BrandLogo';
 
 const schema = z.object({
   email: z.string().email('Düzgün e-poçt ünvanı daxil edin'),
@@ -31,6 +32,9 @@ export default function ForgotPasswordPage() {
         style={{ background: 'var(--wo-orb-primary)' }}
       />
       <GlassCard variant="strong" padding="lg" className="relative z-10 w-full max-w-md">
+        <div className="flex justify-center mb-5">
+          <BrandLogo size="lg" />
+        </div>
         {sent ? (
           <div className="flex flex-col items-center text-center gap-4 py-4">
             <div className="w-14 h-14 rounded-2xl bg-emerald-500/15 text-emerald-500 flex items-center justify-center">

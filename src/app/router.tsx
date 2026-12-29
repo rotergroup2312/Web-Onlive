@@ -1,4 +1,4 @@
-import { Suspense, lazy } from 'react';
+import { Suspense, lazy, useEffect, useState } from 'react';
 import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
@@ -9,6 +9,7 @@ import {
 import { useAuthStore } from '../lib/store/useAuthStore';
 import { usePermission } from '../lib/rbac/usePermission';
 import { AppLayout } from './layouts/AppLayout';
+import { fetchAuthMeApi } from '../modules/auth/services/authApi';
 import { ForbiddenPage } from '../components/shared/ForbiddenPage';
 import { NotFoundPage } from '../components/shared/NotFoundPage';
 import { UpgradePlanView } from '../components/shared/UpgradePlanView';
@@ -119,7 +120,57 @@ function ModuleGuard({ manifest }: { manifest: ModuleManifest }) {
 
 function ProtectedShell() {
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
+  const syncAuthUser = useAuthStore((s) => s.syncAuthUser);
+  const setSaasContext = useAuthStore((s) => s.setSaasContext);
+  const [checkingCookie, setCheckingCookie] = useState(!isAuthenticated);
+
+  useEffect(() => {
+    if (isAuthenticated) {
+      setCheckingCookie(false);
+      return;
+    }
+    let active = true;
+    setCheckingCookie(true);
+    fetchAuthMeApi(null)
+      .then((me) => {
+        if (!active) return;
+        if (me.user?.id) {
+          syncAuthUser({
+            token: me.token ?? null,
+            user: me.user,
+            databaseDriver: me.databaseDriver,
+          });
+          setSaasContext({
+            tenantId: me.tenantId ?? null,
+            tenantName: me.tenantName ?? null,
+            tenantRoleName: me.tenantRoleName ?? null,
+            permissionsVersion: me.permissionsVersion,
+            twoFactorEnabled: me.twoFactorEnabled,
+            effectivePermissions: me.effectivePermissions ?? [],
+            deniedOverrideCodes: me.deniedOverrideCodes ?? [],
+            subscription: me.subscription ?? null,
+          });
+        }
+      })
+      .catch(() => {
+        // No valid cookie session; fall through to /login redirect
+      })
+      .finally(() => {
+        if (active) setCheckingCookie(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [isAuthenticated, syncAuthUser, setSaasContext]);
+
   if (!isAuthenticated) {
+    if (checkingCookie) {
+      return (
+        <div className="min-h-screen bg-[var(--wo-canvas)] px-6 py-10 max-w-6xl mx-auto">
+          <PageLoader />
+        </div>
+      );
+    }
     return <Navigate to="/login" replace />;
   }
   return <AppLayout />;

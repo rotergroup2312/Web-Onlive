@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
-import { Infinity as InfinityIcon } from 'lucide-react';
 import { GlassCard } from '../../../components/ui';
+import { BrandLogo } from '../../../components/shared/BrandLogo';
 
 interface AuthCardShellProps {
   title: string;
@@ -32,9 +32,7 @@ export function AuthCardShell({
         className="relative z-10 w-full max-w-[440px] p-6 sm:p-7 border border-[var(--wo-glass-border-strong)] shadow-[0_24px_80px_rgba(0,0,0,0.45)]"
       >
         <div className="flex flex-col items-center text-center mb-6">
-          <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-[#FF4E00] to-[#ff8c42] flex items-center justify-center text-white shadow-[0_10px_28px_rgba(255,78,0,0.42)] mb-3">
-            <InfinityIcon className="w-6 h-6" aria-hidden="true" />
-          </div>
+          <BrandLogo size="lg" className="mb-4" />
           <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[var(--wo-text-primary)]">
             {title}
           </h1>
