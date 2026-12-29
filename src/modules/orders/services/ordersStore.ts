@@ -1,4 +1,9 @@
 import { create } from 'zustand';
+import {
+  cloudCreateOrder,
+  cloudDeleteOrder,
+  cloudUpdateOrderStatus,
+} from '../../../lib/firebase/firestoreSync';
 import type { OrderRecord, OrderStatus } from '../types';
 
 const STORAGE_KEY = 'web-onlive-orders-v1';
@@ -26,6 +31,7 @@ function saveOrders(orders: OrderRecord[]): void {
 
 interface OrdersState {
   orders: OrderRecord[];
+  replaceAll: (items: OrderRecord[]) => void;
   addOrder: (payload: Omit<OrderRecord, 'id' | 'orderNumber' | 'createdAt'>) => OrderRecord;
   updateOrderStatus: (id: string, status: OrderStatus) => void;
   deleteOrder: (id: string) => void;
@@ -33,6 +39,10 @@ interface OrdersState {
 
 export const useOrdersStore = create<OrdersState>((set) => ({
   orders: loadOrders(),
+  replaceAll: (items) => {
+    saveOrders(items);
+    set({ orders: items });
+  },
   addOrder: (payload) => {
     const num = Math.floor(2052 + Math.random() * 900);
     const created: OrderRecord = {
@@ -46,18 +56,28 @@ export const useOrdersStore = create<OrdersState>((set) => ({
       saveOrders(next);
       return { orders: next };
     });
+    void cloudCreateOrder(created).catch(() => {});
     return created;
   },
-  updateOrderStatus: (id, status) =>
+  updateOrderStatus: (id, status) => {
+    let previousStatus: OrderStatus | undefined;
     set((s) => {
-      const next = s.orders.map((o) => (o.id === id ? { ...o, status } : o));
+      const next = s.orders.map((o) => {
+        if (o.id !== id) return o;
+        previousStatus = o.status;
+        return { ...o, status };
+      });
       saveOrders(next);
       return { orders: next };
-    }),
-  deleteOrder: (id) =>
+    });
+    void cloudUpdateOrderStatus(id, status, previousStatus).catch(() => {});
+  },
+  deleteOrder: (id) => {
     set((s) => {
       const next = s.orders.filter((o) => o.id !== id);
       saveOrders(next);
       return { orders: next };
-    }),
+    });
+    void cloudDeleteOrder(id).catch(() => {});
+  },
 }));

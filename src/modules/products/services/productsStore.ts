@@ -1,3 +1,4 @@
+import { syncCatalogState } from '../../../lib/firebase/firestoreSync';
 import type { ProductCategoryItem, ProductRecordItem } from '../types';
 
 export const DEFAULT_PRODUCT_CATEGORIES: Array<{ name: string; description: string }> = [
@@ -243,13 +244,17 @@ export function saveProductsState(
   organizationId: string,
   state: PersistedProductsState
 ): void {
-  if (typeof window === 'undefined' || !window.localStorage) return;
-  try {
-    window.localStorage.setItem(
-      `${STORAGE_PREFIX}${organizationId}`,
-      JSON.stringify(state)
-    );
-  } catch {
-    // ignore storage quota errors gracefully
+  if (typeof window !== 'undefined' && window.localStorage) {
+    try {
+      window.localStorage.setItem(
+        `${STORAGE_PREFIX}${organizationId}`,
+        JSON.stringify(state)
+      );
+    } catch {
+      // ignore storage quota errors gracefully
+    }
   }
+  void syncCatalogState('products', organizationId, state.categories, state.products).catch(
+    () => {}
+  );
 }

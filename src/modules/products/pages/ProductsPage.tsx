@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Eye,
   FolderPlus,
@@ -26,6 +26,7 @@ import {
   type TableColumn,
 } from '../../../components/ui';
 import { useAudit } from '../../../lib/audit/useAudit';
+import { onCloudHydrated } from '../../../lib/firebase/cloudEvents';
 import { usePermission } from '../../../lib/rbac/usePermission';
 import { useAuthStore } from '../../../lib/store/useAuthStore';
 import { cn } from '../../../lib/utils/cn';
@@ -67,16 +68,24 @@ export default function ProductsPage() {
     () => loadProductsState(activeOrgId).products
   );
 
-  // Sync when switching organization
+  const loadedOrgRef = useRef(activeOrgId);
+
+  // Sync when switching organization or after cloud hydration
   useEffect(() => {
-    const loaded = loadProductsState(activeOrgId);
-    setCategories(loaded.categories);
-    setRecords(loaded.products);
+    const reload = () => {
+      const loaded = loadProductsState(activeOrgId);
+      loadedOrgRef.current = activeOrgId;
+      setCategories(loaded.categories);
+      setRecords(loaded.products);
+    };
+    reload();
     setCategoryFilter('all');
+    return onCloudHydrated(reload);
   }, [activeOrgId]);
 
-  // Persist changes per organization
+  // Persist changes per organization (skip mismatched transient render on org switch)
   useEffect(() => {
+    if (loadedOrgRef.current !== activeOrgId) return;
     saveProductsState(activeOrgId, { categories, products: records });
   }, [activeOrgId, categories, records]);
 

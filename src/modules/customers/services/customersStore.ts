@@ -1,4 +1,9 @@
 import { create } from 'zustand';
+import {
+  cloudCreateCustomer,
+  cloudDeleteCustomer,
+  cloudUpdateCustomer,
+} from '../../../lib/firebase/firestoreSync';
 import type { CustomerRecord } from '../types';
 
 const STORAGE_KEY = 'web-onlive-customers-v1';
@@ -26,6 +31,7 @@ function saveCustomers(customers: CustomerRecord[]): void {
 
 interface CustomersState {
   customers: CustomerRecord[];
+  replaceAll: (items: CustomerRecord[]) => void;
   addCustomer: (data: Omit<CustomerRecord, 'id' | 'createdAt' | 'totalSpent' | 'ordersCount'>) => CustomerRecord;
   updateCustomer: (id: string, patch: Partial<CustomerRecord>) => void;
   deleteCustomer: (id: string) => void;
@@ -33,6 +39,10 @@ interface CustomersState {
 
 export const useCustomersStore = create<CustomersState>((set) => ({
   customers: loadCustomers(),
+  replaceAll: (items) => {
+    saveCustomers(items);
+    set({ customers: items });
+  },
   addCustomer: (data) => {
     const created: CustomerRecord = {
       ...data,
@@ -46,18 +56,30 @@ export const useCustomersStore = create<CustomersState>((set) => ({
       saveCustomers(next);
       return { customers: next };
     });
+    void cloudCreateCustomer(created).catch(() => {});
     return created;
   },
-  updateCustomer: (id, patch) =>
+  updateCustomer: (id, patch) => {
+    let updated: CustomerRecord | null = null;
     set((s) => {
-      const next = s.customers.map((c) => (c.id === id ? { ...c, ...patch } : c));
+      const next = s.customers.map((c) => {
+        if (c.id !== id) return c;
+        updated = { ...c, ...patch };
+        return updated;
+      });
       saveCustomers(next);
       return { customers: next };
-    }),
-  deleteCustomer: (id) =>
+    });
+    if (updated) {
+      void cloudUpdateCustomer(updated).catch(() => {});
+    }
+  },
+  deleteCustomer: (id) => {
     set((s) => {
       const next = s.customers.filter((c) => c.id !== id);
       saveCustomers(next);
       return { customers: next };
-    }),
+    });
+    void cloudDeleteCustomer(id).catch(() => {});
+  },
 }));

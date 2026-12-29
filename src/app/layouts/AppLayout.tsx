@@ -54,12 +54,13 @@ export function AppLayout() {
   useEffect(() => {
     let active = true;
     const sync = () => {
-      fetchAuthMeApi(sessionToken)
+      const requestedToken = useAuthStore.getState().sessionToken;
+      fetchAuthMeApi(requestedToken)
         .then((me) => {
           if (!active) return;
           if (me.user?.id) {
             syncAuthUser({
-              token: me.token ?? sessionToken,
+              token: me.token ?? requestedToken,
               user: me.user,
               databaseDriver: me.databaseDriver,
             });
@@ -77,6 +78,7 @@ export function AppLayout() {
         })
         .catch((err) => {
           if (!active) return;
+          if (requestedToken !== useAuthStore.getState().sessionToken) return;
           if (err instanceof AuthApiError && err.status === 401) {
             logout();
           }

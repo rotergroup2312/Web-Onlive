@@ -54,11 +54,41 @@ export default function LoginPage() {
   const setAuthSession = useAuthStore((s) => s.setAuthSession);
   const setSaasContext = useAuthStore((s) => s.setSaasContext);
 
+  const syncAuthUser = useAuthStore((s) => s.syncAuthUser);
+
   useEffect(() => {
     if (isAuthenticated && sessionToken) {
       navigate('/', { replace: true });
+      return;
     }
-  }, [isAuthenticated, sessionToken, navigate]);
+    let active = true;
+    fetchAuthMeApi(null)
+      .then((me) => {
+        if (!active || !me.user?.id) return;
+        syncAuthUser({
+          token: me.token ?? null,
+          user: me.user,
+          databaseDriver: me.databaseDriver,
+        });
+        setSaasContext({
+          tenantId: me.tenantId ?? null,
+          tenantName: me.tenantName ?? null,
+          tenantRoleName: me.tenantRoleName ?? null,
+          permissionsVersion: me.permissionsVersion,
+          twoFactorEnabled: me.twoFactorEnabled,
+          effectivePermissions: me.effectivePermissions ?? [],
+          deniedOverrideCodes: me.deniedOverrideCodes ?? [],
+          subscription: me.subscription ?? null,
+        });
+        navigate('/', { replace: true });
+      })
+      .catch(() => {
+        // Not logged in
+      });
+    return () => {
+      active = false;
+    };
+  }, [isAuthenticated, sessionToken, navigate, syncAuthUser, setSaasContext]);
 
   const [status, setStatus] = useState<AuthStatusResponse | null>(null);
   const [serverError, setServerError] = useState<string | null>(null);

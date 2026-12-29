@@ -61,6 +61,8 @@ async function parseJson<T>(res: Response): Promise<T> {
 export async function fetchAuthStatus(): Promise<AuthStatusResponse> {
   const res = await fetch('/api/auth/status', {
     method: 'GET',
+    cache: 'no-store',
+    credentials: 'same-origin',
     headers: { 'X-Requested-With': 'XMLHttpRequest' },
   });
   return parseJson<AuthStatusResponse>(res);
@@ -128,6 +130,7 @@ export async function fetchAuthMeApi(token?: string | null): Promise<AuthMeRespo
   }
   const res = await fetch('/api/auth/me', {
     method: 'GET',
+    cache: 'no-store',
     credentials: 'same-origin',
     headers,
   });

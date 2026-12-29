@@ -70,14 +70,23 @@ export function parseCookieValue(
   return null;
 }
 
+export function parseRequestSessionTokens(headers: {
+  authorization?: string;
+  cookie?: string;
+}): string[] {
+  const tokens: string[] = [];
+  const bearer = parseBearerToken(headers.authorization);
+  const cookie = parseCookieValue(headers.cookie, SESSION_COOKIE_NAME);
+  if (bearer) tokens.push(bearer);
+  if (cookie && cookie !== bearer) tokens.push(cookie);
+  return tokens;
+}
+
 export function parseRequestSessionToken(headers: {
   authorization?: string;
   cookie?: string;
 }): string | null {
-  return (
-    parseBearerToken(headers.authorization) ??
-    parseCookieValue(headers.cookie, SESSION_COOKIE_NAME)
-  );
+  return parseRequestSessionTokens(headers)[0] ?? null;
 }
 
 export function buildSessionCookieHeader(
@@ -94,6 +103,7 @@ export function buildSessionCookieHeader(
   ];
   if (options.secure) {
     parts.push('Secure');
+    parts.push('Partitioned');
   }
   return parts.join('; ');
 }
@@ -108,6 +118,7 @@ export function buildClearSessionCookieHeader(options: { secure: boolean }): str
   ];
   if (options.secure) {
     parts.push('Secure');
+    parts.push('Partitioned');
   }
   return parts.join('; ');
 }

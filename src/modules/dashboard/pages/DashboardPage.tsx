@@ -29,6 +29,8 @@ import {
 } from 'lucide-react';
 import { useAuthStore } from '../../../lib/store/useAuthStore';
 import { useAudit } from '../../../lib/audit/useAudit';
+import { onCloudHydrated } from '../../../lib/firebase/cloudEvents';
+import { cloudCreateDashboardTask } from '../../../lib/firebase/firestoreSync';
 import { formatCurrencyAZN, formatDateAz, getInitials } from '../../../lib/utils/format';
 import { fetchDashboardSummary } from '../services/dashboardService';
 import type { DashboardNotification, DashboardPeriod } from '../types';
@@ -82,18 +84,22 @@ export default function DashboardPage() {
   const [taskCategory, setTaskCategory] = useState('Təcili');
 
   useEffect(() => {
-    if (typeof window === 'undefined' || !window.localStorage) return;
-    try {
-      const raw = window.localStorage.getItem(TASKS_STORAGE_KEY);
-      if (!raw) {
+    const reload = () => {
+      if (typeof window === 'undefined' || !window.localStorage) return;
+      try {
+        const raw = window.localStorage.getItem(TASKS_STORAGE_KEY);
+        if (!raw) {
+          setCustomTasks([]);
+          return;
+        }
+        const parsed = JSON.parse(raw);
+        setCustomTasks(Array.isArray(parsed) ? (parsed as DashboardNotification[]) : []);
+      } catch {
         setCustomTasks([]);
-        return;
       }
-      const parsed = JSON.parse(raw);
-      setCustomTasks(Array.isArray(parsed) ? (parsed as DashboardNotification[]) : []);
-    } catch {
-      setCustomTasks([]);
-    }
+    };
+    reload();
+    return onCloudHydrated(reload);
   }, [TASKS_STORAGE_KEY]);
 
   const { data, isLoading } = useQuery({
@@ -133,17 +139,17 @@ export default function DashboardPage() {
   const handleAddTask = (e: React.FormEvent) => {
     e.preventDefault();
     if (taskTitle.trim().length < 3) return;
+    const tone: 'danger' | 'warning' | 'info' =
+      taskCategory === 'Kritik' ? 'danger' : taskCategory === 'Təcili' ? 'warning' : 'info';
+    const created: DashboardNotification = {
+      id: `task-${Date.now()}`,
+      category: taskCategory,
+      tone,
+      message: taskTitle.trim(),
+      timeAgo: 'İndicə',
+    };
     setCustomTasks((prev) => {
-      const next = [
-        {
-          id: `task-${Date.now()}`,
-          category: taskCategory,
-          tone: (taskCategory === 'Kritik' ? 'danger' : taskCategory === 'Təcili' ? 'warning' : 'info') as DashboardNotification['tone'],
-          message: taskTitle.trim(),
-          timeAgo: 'İndicə',
-        },
-        ...prev,
-      ];
+      const next = [created, ...prev];
       try {
         window.localStorage.setItem(TASKS_STORAGE_KEY, JSON.stringify(next));
       } catch {
@@ -151,6 +157,14 @@ export default function DashboardPage() {
       }
       return next;
     });
+    void cloudCreateDashboardTask({
+      id: created.id,
+      organizationId: activeOrgId || '',
+      category: created.category,
+      tone,
+      message: created.message,
+      timeAgo: created.timeAgo,
+    }).catch(() => {});
     logAction({
       module: 'tasks',
       action: 'create',

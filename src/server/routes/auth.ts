@@ -9,7 +9,7 @@ import {
   buildClearSessionCookieHeader,
   buildSessionCookieHeader,
   hashPassword,
-  parseRequestSessionToken,
+  parseRequestSessionTokens,
   verifyPassword,
 } from '../security/authCrypto';
 import { prisma } from '../db/prisma';
@@ -50,14 +50,23 @@ export function createAuthRouter(): Router {
     }
   });
 
-function isSecureRequest(req: import('express').Request): boolean {
-  const xfProto = req.header('x-forwarded-proto')?.split(',')[0]?.trim().toLowerCase();
-  if (xfProto === 'https') return true;
-  if (req.secure) return true;
-  const origin = req.header('origin');
-  if (origin && origin.startsWith('https://')) return true;
-  return false;
-}
+  router.use('/auth', (_req, res, next) => {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+    res.setHeader('Pragma', 'no-cache');
+    res.setHeader('Vary', 'Cookie, Authorization');
+    next();
+  });
+
+  function isSecureRequest(req: import('express').Request): boolean {
+    const xfProto = req.header('x-forwarded-proto')?.split(',')[0]?.trim().toLowerCase();
+    if (xfProto === 'https') return true;
+    if (req.secure) return true;
+    const origin = req.header('origin');
+    if (origin && origin.startsWith('https://')) return true;
+    const referer = req.header('referer');
+    if (referer && referer.startsWith('https://')) return true;
+    return false;
+  }
 
   router.post(
     '/auth/bootstrap',
@@ -118,12 +127,21 @@ function isSecureRequest(req: import('express').Request): boolean {
 
   router.get('/auth/me', async (req, res, next) => {
     try {
-      const token = parseRequestSessionToken({
+      const candidateTokens = parseRequestSessionTokens({
         authorization: req.header('authorization'),
         cookie: req.header('cookie'),
       });
-      const session = await getSessionUser(token);
-      if (!session) {
+      let token: string | null = null;
+      let session: Awaited<ReturnType<typeof getSessionUser>> = null;
+      for (const candidate of candidateTokens) {
+        const found = await getSessionUser(candidate);
+        if (found) {
+          token = candidate;
+          session = found;
+          break;
+        }
+      }
+      if (!session || !token) {
         throw new HttpApiError(
           401,
           'UNAUTHORIZED',
@@ -139,7 +157,7 @@ function isSecureRequest(req: import('express').Request): boolean {
 
       res.json({
         ...session,
-        token: token || undefined,
+        token,
         ...(saasCtx
           ? {
               tenantId: saasCtx.tenantId,
@@ -161,11 +179,13 @@ function isSecureRequest(req: import('express').Request): boolean {
 
   router.post('/auth/logout', csrfProtection, async (req, res, next) => {
     try {
-      const token = parseRequestSessionToken({
+      const candidateTokens = parseRequestSessionTokens({
         authorization: req.header('authorization'),
         cookie: req.header('cookie'),
       });
-      await revokeSessionToken(token);
+      for (const candidate of candidateTokens) {
+        await revokeSessionToken(candidate);
+      }
       res.setHeader(
         'Set-Cookie',
         buildClearSessionCookieHeader({ secure: isSecureRequest(req) })

@@ -6,10 +6,12 @@ import {
   Building2,
   Check,
   ChevronDown,
+  Cloud,
   Globe,
   LogOut,
   Moon,
   Plus,
+  RefreshCw,
   Search,
   Shield,
   Sun,
@@ -27,6 +29,7 @@ import {
 } from '../../modules/saas/services/saasApi';
 import type { NotificationItemDto } from '../../modules/saas/types';
 import { useTheme } from '../../lib/theme/useTheme';
+import { useFirebase } from '../../lib/firebase/FirebaseProvider';
 import { getInitials } from '../../lib/utils/format';
 import { cn } from '../../lib/utils/cn';
 import { Dropdown, toast } from '../../components/ui';
@@ -61,6 +64,13 @@ export function Topbar({
   const setRole = useAuthStore((s) => s.setRole);
   const logout = useAuthStore((s) => s.logout);
   const sessionToken = useAuthStore((s) => s.sessionToken);
+  const {
+    user: cloudUser,
+    syncing: cloudSyncing,
+    signInWithGoogle,
+    signOutCloud,
+    triggerSync,
+  } = useFirebase();
 
   const [notifications, setNotifications] = useState<NotificationItemDto[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
@@ -518,22 +528,56 @@ export function Topbar({
               </div>
               <button
                 type="button"
+                disabled={cloudSyncing}
+                onClick={async () => {
+                  close();
+                  try {
+                    if (!cloudUser) {
+                      await signInWithGoogle();
+                      toast('Bulud sinxronizasiyası aktivləşdirildi', 'success');
+                    } else {
+                      await triggerSync();
+                      toast('Məlumatlar buludla sinxronlaşdırıldı', 'success');
+                    }
+                  } catch {
+                    toast('Google girişi tamamlanmadı', 'error');
+                  }
+                }}
+                className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-xs font-semibold text-[var(--wo-text-secondary)] hover:text-[var(--wo-text-primary)] hover:bg-black/5 dark:hover:bg-white/8 transition-colors cursor-pointer border-t border-[var(--wo-glass-border)] mt-1 disabled:opacity-60"
+              >
+                <span className="flex items-center gap-2 truncate">
+                  {cloudSyncing ? (
+                    <RefreshCw className="w-4 h-4 text-[#FF4E00] animate-spin shrink-0" />
+                  ) : (
+                    <Cloud className="w-4 h-4 text-[#FF4E00] shrink-0" />
+                  )}
+                  <span className="truncate">
+                    {cloudUser ? 'Bulud sinxronizasiyası' : 'Google ilə buluda bağla'}
+                  </span>
+                </span>
+                {cloudUser && <Check className="w-3.5 h-3.5 text-emerald-500 shrink-0" />}
+              </button>
+              <button
+                type="button"
                 onClick={() => {
                   close();
                   navigate('/settings/security');
                 }}
-                className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold text-[var(--wo-text-secondary)] hover:text-[var(--wo-text-primary)] hover:bg-black/5 dark:hover:bg-white/8 transition-colors cursor-pointer border-t border-[var(--wo-glass-border)] mt-1"
+                className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold text-[var(--wo-text-secondary)] hover:text-[var(--wo-text-primary)] hover:bg-black/5 dark:hover:bg-white/8 transition-colors cursor-pointer"
               >
                 <Shield className="w-4 h-4 text-[#FF4E00]" />
                 <span>Təhlükəsizlik və 2FA</span>
               </button>
               <button
                 type="button"
-                onClick={() => {
+                onClick={async () => {
                   close();
-                  void logoutApi(sessionToken);
+                  await Promise.allSettled([
+                    logoutApi(sessionToken),
+                    cloudUser ? signOutCloud() : Promise.resolve(),
+                  ]);
                   logout();
-                  navigate('/login');
+                  navigate('/login', { replace: true });
                 }}
                 className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold text-red-500 hover:bg-red-500/10 transition-colors cursor-pointer"
               >

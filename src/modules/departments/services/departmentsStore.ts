@@ -1,3 +1,4 @@
+import { syncDepartmentsState } from '../../../lib/firebase/firestoreSync';
 import type {
   DepartmentRecordItem,
   PositionLevel,
@@ -304,13 +305,17 @@ export function saveDepartmentsState(
   organizationId: string,
   state: PersistedDepartmentsState
 ): void {
-  if (typeof window === 'undefined' || !window.localStorage) return;
-  try {
-    window.localStorage.setItem(
-      `${STORAGE_PREFIX}${organizationId}`,
-      JSON.stringify(state)
-    );
-  } catch {
-    // ignore storage quota errors gracefully
+  if (typeof window !== 'undefined' && window.localStorage) {
+    try {
+      window.localStorage.setItem(
+        `${STORAGE_PREFIX}${organizationId}`,
+        JSON.stringify(state)
+      );
+    } catch {
+      // ignore storage quota errors gracefully
+    }
   }
+  void syncDepartmentsState(organizationId, state.departments, state.positions).catch(
+    () => {}
+  );
 }

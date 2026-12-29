@@ -7,6 +7,8 @@ import {
 } from '../../../config/site-categories';
 import { normalizeDomainSlug, useAuthStore } from '../../../lib/store/useAuthStore';
 import { useAudit } from '../../../lib/audit/useAudit';
+import { onCloudHydrated } from '../../../lib/firebase/cloudEvents';
+import { cloudSaveSiteConfig } from '../../../lib/firebase/firestoreSync';
 import { updateTenantWebsiteApi } from '../../saas/services/saasApi';
 import { cn } from '../../../lib/utils/cn';
 import { Badge, Button, GlassCard, Input, Select, Textarea, toast } from '../../../components/ui';
@@ -48,12 +50,15 @@ function loadSiteSeo(siteId: string, fallbackName: string): PersistedSiteSeo {
 }
 
 function saveSiteSeo(siteId: string, data: PersistedSiteSeo): void {
-  if (!siteId || typeof window === 'undefined' || !window.localStorage) return;
-  try {
-    window.localStorage.setItem(`${SEO_STORAGE_PREFIX}${siteId}`, JSON.stringify(data));
-  } catch {
-    // ignore storage quota errors
+  if (!siteId) return;
+  if (typeof window !== 'undefined' && window.localStorage) {
+    try {
+      window.localStorage.setItem(`${SEO_STORAGE_PREFIX}${siteId}`, JSON.stringify(data));
+    } catch {
+      // ignore storage quota errors
+    }
   }
+  void cloudSaveSiteConfig(siteId, data).catch(() => {});
 }
 
 export default function MyWebsitePage() {
@@ -91,10 +96,14 @@ export default function MyWebsitePage() {
     setSubCategoryId(
       activeWebsite.subCategoryId || activeOrg.subCategoryId || DEFAULT_SUBCATEGORY_ID
     );
-    const savedSeo = loadSiteSeo(activeWebsite.id, activeWebsite.name);
-    setSeoTitle(savedSeo.seoTitle);
-    setSeoDescription(savedSeo.seoDescription);
-    setHeadCode(savedSeo.headCode);
+    const reloadSeo = () => {
+      const savedSeo = loadSiteSeo(activeWebsite.id, activeWebsite.name);
+      setSeoTitle(savedSeo.seoTitle);
+      setSeoDescription(savedSeo.seoDescription);
+      setHeadCode(savedSeo.headCode);
+    };
+    reloadSeo();
+    return onCloudHydrated(reloadSeo);
   }, [
     activeWebsite.id,
     activeWebsite.name,

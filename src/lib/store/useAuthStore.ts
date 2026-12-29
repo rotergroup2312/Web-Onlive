@@ -224,12 +224,24 @@ function loadPersistedAuth(): PersistedAuthState {
     deniedOverrideCodes: [],
     subscription: null,
   };
-  if (typeof window === 'undefined' || !window.localStorage) {
+  if (typeof window === 'undefined') {
     return fallback;
   }
+  let raw: string | null = null;
   try {
-    const raw = window.localStorage.getItem(AUTH_STORAGE_KEY);
-    if (!raw) return fallback;
+    raw = window.localStorage?.getItem(AUTH_STORAGE_KEY) ?? null;
+  } catch {
+    raw = null;
+  }
+  if (!raw) {
+    try {
+      raw = window.sessionStorage?.getItem(AUTH_STORAGE_KEY) ?? null;
+    } catch {
+      raw = null;
+    }
+  }
+  if (!raw) return fallback;
+  try {
     const parsed = JSON.parse(raw) as Partial<PersistedAuthState>;
     const token =
       typeof parsed.sessionToken === 'string' && parsed.sessionToken.trim().length > 0
@@ -271,22 +283,33 @@ function loadPersistedAuth(): PersistedAuthState {
 }
 
 function savePersistedAuth(data: PersistedAuthState): void {
-  if (typeof window === 'undefined' || !window.localStorage) return;
+  if (typeof window === 'undefined') return;
+  if (!data.sessionToken || !data.user?.id) {
+    clearPersistedAuth();
+    return;
+  }
+  const serialized = JSON.stringify(data);
   try {
-    if (!data.sessionToken || !data.user?.id) {
-      window.localStorage.removeItem(AUTH_STORAGE_KEY);
-      return;
-    }
-    window.localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(data));
+    window.localStorage?.setItem(AUTH_STORAGE_KEY, serialized);
   } catch {
-    // ignore storage quota errors
+    // ignore storage quota/privacy errors
+  }
+  try {
+    window.sessionStorage?.setItem(AUTH_STORAGE_KEY, serialized);
+  } catch {
+    // ignore storage quota/privacy errors
   }
 }
 
 function clearPersistedAuth(): void {
-  if (typeof window === 'undefined' || !window.localStorage) return;
+  if (typeof window === 'undefined') return;
   try {
-    window.localStorage.removeItem(AUTH_STORAGE_KEY);
+    window.localStorage?.removeItem(AUTH_STORAGE_KEY);
+  } catch {
+    // ignore storage errors
+  }
+  try {
+    window.sessionStorage?.removeItem(AUTH_STORAGE_KEY);
   } catch {
     // ignore storage errors
   }

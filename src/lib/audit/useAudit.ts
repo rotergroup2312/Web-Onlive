@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { cloudAppendAuditLog } from '../firebase/firestoreSync';
 import { useAuthStore } from '../store/useAuthStore';
 
 export type AuditSeverity = 'info' | 'warning' | 'critical';
@@ -43,24 +44,30 @@ function saveAuditLogs(logs: AuditLogEntry[]): void {
 
 interface AuditStoreState {
   logs: AuditLogEntry[];
+  replaceAll: (items: AuditLogEntry[]) => void;
   addEntry: (entry: Omit<AuditLogEntry, 'id' | 'timestamp'>) => void;
 }
 
 export const useAuditStore = create<AuditStoreState>((set) => ({
   logs: loadAuditLogs(),
-  addEntry: (entry) =>
+  replaceAll: (items) => {
+    const capped = items.slice(0, 200);
+    saveAuditLogs(capped);
+    set({ logs: capped });
+  },
+  addEntry: (entry) => {
+    const created: AuditLogEntry = {
+      ...entry,
+      id: `aud-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      timestamp: new Date().toISOString(),
+    };
     set((state) => {
-      const next = [
-        {
-          ...entry,
-          id: `aud-${Date.now()}`,
-          timestamp: new Date().toISOString(),
-        },
-        ...state.logs,
-      ].slice(0, 200);
+      const next = [created, ...state.logs].slice(0, 200);
       saveAuditLogs(next);
       return { logs: next };
-    }),
+    });
+    void cloudAppendAuditLog(created).catch(() => {});
+  },
 }));
 
 export function useAudit() {

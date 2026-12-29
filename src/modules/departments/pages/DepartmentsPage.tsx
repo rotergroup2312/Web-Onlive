@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Briefcase,
   Eye,
@@ -25,6 +25,7 @@ import {
   type TableColumn,
 } from '../../../components/ui';
 import { useAudit } from '../../../lib/audit/useAudit';
+import { onCloudHydrated } from '../../../lib/firebase/cloudEvents';
 import { usePermission } from '../../../lib/rbac/usePermission';
 import { useAuthStore } from '../../../lib/store/useAuthStore';
 import { cn } from '../../../lib/utils/cn';
@@ -74,16 +75,24 @@ export default function DepartmentsPage() {
     () => loadDepartmentsState(activeOrgId).positions
   );
 
-  // Sync when switching organization
+  const loadedOrgRef = useRef(activeOrgId);
+
+  // Sync when switching organization or after cloud hydration
   useEffect(() => {
-    const loaded = loadDepartmentsState(activeOrgId);
-    setDepartments(loaded.departments);
-    setPositions(loaded.positions);
+    const reload = () => {
+      const loaded = loadDepartmentsState(activeOrgId);
+      loadedOrgRef.current = activeOrgId;
+      setDepartments(loaded.departments);
+      setPositions(loaded.positions);
+    };
+    reload();
     setPosDeptFilter('all');
+    return onCloudHydrated(reload);
   }, [activeOrgId]);
 
-  // Persist per organization
+  // Persist per organization (skip mismatched transient render on org switch)
   useEffect(() => {
+    if (loadedOrgRef.current !== activeOrgId) return;
     saveDepartmentsState(activeOrgId, { departments, positions });
   }, [activeOrgId, departments, positions]);
 

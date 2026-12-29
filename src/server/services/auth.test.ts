@@ -2,10 +2,13 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { prisma } from '../db/prisma';
 import {
+  buildClearSessionCookieHeader,
+  buildSessionCookieHeader,
   generateSessionToken,
   hashPassword,
   hashSessionToken,
   parseBearerToken,
+  parseRequestSessionTokens,
   verifyPassword,
 } from '../security/authCrypto';
 import {
@@ -31,6 +34,26 @@ test('scrypt password hashing and session token helpers work safely', async () =
   assert.equal(hashed.includes(token), false);
   assert.equal(parseBearerToken(`Bearer ${token}`), token);
   assert.equal(parseBearerToken('Basic abc'), null);
+
+  const secureCookie = buildSessionCookieHeader(token, { secure: true });
+  assert.ok(secureCookie.includes('HttpOnly'));
+  assert.ok(secureCookie.includes('SameSite=None'));
+  assert.ok(secureCookie.includes('Secure'));
+  assert.ok(secureCookie.includes('Partitioned'));
+
+  const clearSecureCookie = buildClearSessionCookieHeader({ secure: true });
+  assert.ok(clearSecureCookie.includes('Max-Age=0'));
+  assert.ok(clearSecureCookie.includes('Partitioned'));
+
+  const localCookie = buildSessionCookieHeader(token, { secure: false });
+  assert.ok(localCookie.includes('SameSite=Lax'));
+  assert.equal(localCookie.includes('Partitioned'), false);
+
+  const candidates = parseRequestSessionTokens({
+    authorization: 'Bearer stale_token_123',
+    cookie: `other=1; wo_session=${encodeURIComponent(token)}`,
+  });
+  assert.deepEqual(candidates, ['stale_token_123', token]);
 });
 
 test('one-time bootstrap creates initial SuperAdmin, locks public signup, and handles login/logout', async () => {

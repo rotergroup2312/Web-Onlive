@@ -3,7 +3,7 @@ import { prisma } from '../db/prisma';
 import { bootstrapDatabase } from '../db/bootstrap';
 import { ensureSaasCatalogAndPlansSeeded } from '../db/saasCatalogSeed';
 import { HttpApiError } from '../security/middleware';
-import { hashSessionToken, parseRequestSessionToken } from '../security/authCrypto';
+import { hashSessionToken, parseRequestSessionTokens } from '../security/authCrypto';
 import {
   checkPlanLimit,
   computeEffectivePermissions,
@@ -347,11 +347,18 @@ export async function requireAuthSession(
   next: NextFunction
 ): Promise<void> {
   try {
-    const token = parseRequestSessionToken({
+    const candidateTokens = parseRequestSessionTokens({
       authorization: req.header('authorization'),
       cookie: req.header('cookie'),
     });
-    const ctx = await resolveAuthSessionContext(token);
+    let ctx: AuthSessionContext | null = null;
+    for (const candidate of candidateTokens) {
+      const found = await resolveAuthSessionContext(candidate);
+      if (found) {
+        ctx = found;
+        break;
+      }
+    }
     if (!ctx) {
       res.status(401).json({
         error: 'UNAUTHORIZED',

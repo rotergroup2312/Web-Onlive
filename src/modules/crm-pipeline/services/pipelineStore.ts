@@ -1,4 +1,9 @@
 import { create } from 'zustand';
+import {
+  cloudCreateDeal,
+  cloudDeleteDeal,
+  cloudUpdateDeal,
+} from '../../../lib/firebase/firestoreSync';
 import type { DealCard, PipelineStageId } from '../types';
 
 const STORAGE_KEY = 'web-onlive-pipeline-v1';
@@ -26,6 +31,7 @@ function saveDeals(deals: DealCard[]): void {
 
 interface PipelineState {
   deals: DealCard[];
+  replaceAll: (items: DealCard[]) => void;
   addDeal: (deal: Omit<DealCard, 'id'>) => DealCard;
   moveDeal: (id: string, toStage: PipelineStageId) => void;
   deleteDeal: (id: string) => void;
@@ -33,6 +39,10 @@ interface PipelineState {
 
 export const usePipelineStore = create<PipelineState>((set) => ({
   deals: loadDeals(),
+  replaceAll: (items) => {
+    saveDeals(items);
+    set({ deals: items });
+  },
   addDeal: (deal) => {
     const created: DealCard = { ...deal, id: `deal-${Date.now()}` };
     set((s) => {
@@ -40,26 +50,34 @@ export const usePipelineStore = create<PipelineState>((set) => ({
       saveDeals(next);
       return { deals: next };
     });
+    void cloudCreateDeal(created).catch(() => {});
     return created;
   },
-  moveDeal: (id, toStage) =>
+  moveDeal: (id, toStage) => {
+    let updated: DealCard | null = null;
     set((s) => {
-      const next = s.deals.map((d) =>
-        d.id === id
-          ? {
-              ...d,
-              columnId: toStage,
-              probability: toStage === 'won' ? 100 : d.probability,
-            }
-          : d
-      );
+      const next = s.deals.map((d) => {
+        if (d.id !== id) return d;
+        updated = {
+          ...d,
+          columnId: toStage,
+          probability: toStage === 'won' ? 100 : d.probability,
+        };
+        return updated;
+      });
       saveDeals(next);
       return { deals: next };
-    }),
-  deleteDeal: (id) =>
+    });
+    if (updated) {
+      void cloudUpdateDeal(updated).catch(() => {});
+    }
+  },
+  deleteDeal: (id) => {
     set((s) => {
       const next = s.deals.filter((d) => d.id !== id);
       saveDeals(next);
       return { deals: next };
-    }),
+    });
+    void cloudDeleteDeal(id).catch(() => {});
+  },
 }));

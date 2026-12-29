@@ -1,3 +1,4 @@
+import { syncCatalogState } from '../../../lib/firebase/firestoreSync';
 import type { ServiceCategoryItem, ServiceRecordItem } from '../types';
 
 export const DEFAULT_SERVICE_CATEGORIES: Array<{ name: string; description: string }> = [
@@ -225,13 +226,17 @@ export function saveServicesState(
   organizationId: string,
   state: PersistedServicesState
 ): void {
-  if (typeof window === 'undefined' || !window.localStorage) return;
-  try {
-    window.localStorage.setItem(
-      `${STORAGE_PREFIX}${organizationId}`,
-      JSON.stringify(state)
-    );
-  } catch {
-    // ignore storage quota errors gracefully
+  if (typeof window !== 'undefined' && window.localStorage) {
+    try {
+      window.localStorage.setItem(
+        `${STORAGE_PREFIX}${organizationId}`,
+        JSON.stringify(state)
+      );
+    } catch {
+      // ignore storage quota errors gracefully
+    }
   }
+  void syncCatalogState('services', organizationId, state.categories, state.services).catch(
+    () => {}
+  );
 }

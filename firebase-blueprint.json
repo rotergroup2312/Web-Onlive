@@ -1,0 +1,246 @@
+{
+  "entities": {
+    "UserWorkspace": {
+      "title": "UserWorkspace",
+      "description": "Cloud workspace root document owned by a verified Firebase user.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 0, "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "createdAt", "updatedAt"]
+    },
+    "Customer": {
+      "title": "Customer",
+      "description": "ERP customer record with strict owner-isolated PII.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "organizationId": { "type": "string", "minLength": 0, "maxLength": 120 },
+        "fullName": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "company": { "type": "string", "maxLength": 140 },
+        "email": { "type": "string", "maxLength": 191 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "city": { "type": "string", "maxLength": 80 },
+        "segment": { "type": "string", "enum": ["vip", "corporate", "retail"] },
+        "status": { "type": "string", "enum": ["active", "inactive", "lead"] },
+        "totalSpent": { "type": "number" },
+        "ordersCount": { "type": "number" },
+        "notes": { "type": "string", "maxLength": 2000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "organizationId", "fullName", "email", "phone", "city", "segment", "status", "totalSpent", "ordersCount", "createdAt", "updatedAt"]
+    },
+    "Deal": {
+      "title": "Deal",
+      "description": "CRM pipeline deal card.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "organizationId": { "type": "string", "minLength": 0, "maxLength": 120 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "company": { "type": "string", "maxLength": 140 },
+        "contactName": { "type": "string", "maxLength": 120 },
+        "value": { "type": "number" },
+        "probability": { "type": "number" },
+        "columnId": { "type": "string", "enum": ["new", "contacted", "proposal", "negotiation", "won"] },
+        "owner": { "type": "string", "maxLength": 120 },
+        "expectedCloseDate": { "type": "string", "maxLength": 40 },
+        "notes": { "type": "string", "maxLength": 2000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "organizationId", "title", "company", "contactName", "value", "probability", "columnId", "owner", "expectedCloseDate", "createdAt", "updatedAt"]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Sales order record with bounded line items and terminal status locking.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "organizationId": { "type": "string", "minLength": 0, "maxLength": 120 },
+        "orderNumber": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "customerName": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "customerPhone": { "type": "string", "maxLength": 40 },
+        "channel": { "type": "string", "enum": ["website", "whatsapp", "pos", "corporate"] },
+        "status": { "type": "string", "enum": ["pending", "processing", "completed", "cancelled"] },
+        "paymentMethod": { "type": "string", "enum": ["Kart", "Nağd", "Köçürmə"] },
+        "items": { "type": "array" },
+        "totalAmount": { "type": "number" },
+        "notes": { "type": "string", "maxLength": 2000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "organizationId", "orderNumber", "customerName", "customerPhone", "channel", "status", "paymentMethod", "items", "totalAmount", "createdAt", "updatedAt"]
+    },
+    "CatalogCategory": {
+      "title": "CatalogCategory",
+      "description": "Category for services, products, or packages.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "organizationId": { "type": "string", "minLength": 0, "maxLength": 120 },
+        "domain": { "type": "string", "enum": ["services", "products", "packages"] },
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "description": { "type": "string", "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "organizationId", "domain", "name", "description", "createdAt", "updatedAt"]
+    },
+    "CatalogRecord": {
+      "title": "CatalogRecord",
+      "description": "Service, product, or package item record.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "organizationId": { "type": "string", "minLength": 0, "maxLength": 120 },
+        "domain": { "type": "string", "enum": ["services", "products", "packages"] },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "subtitle": { "type": "string", "maxLength": 240 },
+        "category": { "type": "string", "maxLength": 80 },
+        "status": { "type": "string", "enum": ["active", "pending", "completed", "draft"] },
+        "amount": { "type": "number" },
+        "notes": { "type": "string", "maxLength": 2000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "organizationId", "domain", "title", "subtitle", "category", "status", "amount", "createdAt", "updatedAt"]
+    },
+    "Department": {
+      "title": "Department",
+      "description": "Organization department record.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "organizationId": { "type": "string", "minLength": 0, "maxLength": 120 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "subtitle": { "type": "string", "maxLength": 240 },
+        "category": { "type": "string", "maxLength": 80 },
+        "status": { "type": "string", "enum": ["active", "pending", "completed", "draft"] },
+        "notes": { "type": "string", "maxLength": 2000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "organizationId", "title", "subtitle", "category", "status", "createdAt", "updatedAt"]
+    },
+    "Position": {
+      "title": "Position",
+      "description": "Job position linked to a department.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "organizationId": { "type": "string", "minLength": 0, "maxLength": 120 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "departmentId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "departmentName": { "type": "string", "maxLength": 120 },
+        "level": { "type": "string", "enum": ["Rəhbər", "Senior", "Orta (Middle)", "Junior", "Mütəxəssis"] },
+        "description": { "type": "string", "maxLength": 600 },
+        "status": { "type": "string", "enum": ["active", "draft"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "organizationId", "title", "departmentId", "departmentName", "level", "description", "status", "createdAt", "updatedAt"]
+    },
+    "DashboardTask": {
+      "title": "DashboardTask",
+      "description": "Custom quick task shown on the dashboard.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "organizationId": { "type": "string", "minLength": 0, "maxLength": 120 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "subtitle": { "type": "string", "maxLength": 240 },
+        "severity": { "type": "string", "enum": ["info", "warning", "critical"] },
+        "done": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "organizationId", "title", "subtitle", "severity", "done", "createdAt", "updatedAt"]
+    },
+    "SiteConfig": {
+      "title": "SiteConfig",
+      "description": "Website SEO and head code configuration.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "siteId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "seoTitle": { "type": "string", "maxLength": 200 },
+        "seoDescription": { "type": "string", "maxLength": 500 },
+        "headCode": { "type": "string", "maxLength": 4000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "siteId", "seoTitle", "seoDescription", "headCode", "createdAt", "updatedAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Immutable client activity audit log entry.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "actorName": { "type": "string", "maxLength": 120 },
+        "actorRole": { "type": "string", "maxLength": 40 },
+        "organizationId": { "type": "string", "maxLength": 120 },
+        "organizationName": { "type": "string", "maxLength": 160 },
+        "websiteId": { "type": "string", "maxLength": 120 },
+        "module": { "type": "string", "maxLength": 80 },
+        "action": { "type": "string", "maxLength": 100 },
+        "target": { "type": "string", "maxLength": 200 },
+        "severity": { "type": "string", "enum": ["info", "warning", "critical"] },
+        "details": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "actorName", "actorRole", "organizationId", "organizationName", "websiteId", "module", "action", "target", "severity", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserWorkspace" },
+      "description": "Root workspace profile owned exclusively by userId."
+    },
+    "/users/{userId}/customers/{docId}": {
+      "schema": { "$ref": "#/entities/Customer" },
+      "description": "Owner-isolated ERP customers collection."
+    },
+    "/users/{userId}/deals/{docId}": {
+      "schema": { "$ref": "#/entities/Deal" },
+      "description": "CRM pipeline deal cards."
+    },
+    "/users/{userId}/orders/{docId}": {
+      "schema": { "$ref": "#/entities/Order" },
+      "description": "Sales orders with terminal state locking."
+    },
+    "/users/{userId}/categories/{docId}": {
+      "schema": { "$ref": "#/entities/CatalogCategory" },
+      "description": "Categories for services, products, and packages."
+    },
+    "/users/{userId}/catalogRecords/{docId}": {
+      "schema": { "$ref": "#/entities/CatalogRecord" },
+      "description": "Services, products, and packages records."
+    },
+    "/users/{userId}/departments/{docId}": {
+      "schema": { "$ref": "#/entities/Department" },
+      "description": "Organization departments."
+    },
+    "/users/{userId}/positions/{docId}": {
+      "schema": { "$ref": "#/entities/Position" },
+      "description": "Organization job positions."
+    },
+    "/users/{userId}/dashboardTasks/{docId}": {
+      "schema": { "$ref": "#/entities/DashboardTask" },
+      "description": "Custom quick tasks on the dashboard."
+    },
+    "/users/{userId}/siteConfigs/{siteId}": {
+      "schema": { "$ref": "#/entities/SiteConfig" },
+      "description": "Website SEO and head configuration."
+    },
+    "/users/{userId}/auditLogs/{docId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Append-only user audit log entries."
+    }
+  }
+}

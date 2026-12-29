@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useState } from 'react';
+import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
@@ -122,6 +122,7 @@ function ProtectedShell() {
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   const syncAuthUser = useAuthStore((s) => s.syncAuthUser);
   const setSaasContext = useAuthStore((s) => s.setSaasContext);
+  const wasUnauthenticatedOnMountRef = useRef(!isAuthenticated);
   const [checkingCookie, setCheckingCookie] = useState(!isAuthenticated);
 
   useEffect(() => {
@@ -129,6 +130,11 @@ function ProtectedShell() {
       setCheckingCookie(false);
       return;
     }
+    if (!wasUnauthenticatedOnMountRef.current) {
+      setCheckingCookie(false);
+      return;
+    }
+    wasUnauthenticatedOnMountRef.current = false;
     let active = true;
     setCheckingCookie(true);
     fetchAuthMeApi(null)
